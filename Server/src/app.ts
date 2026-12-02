@@ -12,11 +12,9 @@ import historyRouter from "./routes/history.routes.js";
 
 const app = express();
 
-// Trust first reverse proxy (Railway/Render/Cloudflare) so rate limiting uses client IP
 app.set("trust proxy", 1);
 app.disable("x-powered-by");
 
-// Standard security headers
 app.use((_req: Request, res: Response, next: NextFunction) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "DENY");
@@ -37,7 +35,6 @@ app.use(
 app.use(express.json({ limit: "100kb" }));
 app.use(cookieParser());
 
-// Auth endpoints are brute-force targets, so they get a dedicated budget.
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 100,
@@ -45,7 +42,6 @@ const authLimiter = rateLimit({
   legacyHeaders: false,
 });
 
-// Normal app usage budget
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 1000,
@@ -66,7 +62,6 @@ app.use("/attempts", attemptRouter);
 app.use("/me", meRouter);
 app.use("/history", historyRouter);
 
-// Global error handler — prevents leaking HTML/stack traces on Multer or malformed JSON errors
 app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
   if (err instanceof multer.MulterError) {
     if (err.code === "LIMIT_FILE_SIZE") {
