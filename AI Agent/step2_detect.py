@@ -150,9 +150,9 @@ def detect_page(
             return PageDetectionResult.model_validate_json(response.text)
         except Exception as err:
             err_str = str(err)
-            if "429" in err_str and attempt < 3:
+            if ("429" in err_str or "503" in err_str or "UNAVAILABLE" in err_str) and attempt < 3:
                 backoff = 15 * attempt
-                print(f"    [429 rate-limited] retrying in {backoff}s (attempt {attempt}/3)...")
+                print(f"    [transient {('429' if '429' in err_str else '503')}] retrying in {backoff}s (attempt {attempt}/3)...")
                 time.sleep(backoff)
                 continue
             if attempt < 3 and ("json_invalid" in err_str or "EOF" in err_str or "ValidationError" in type(err).__name__):
