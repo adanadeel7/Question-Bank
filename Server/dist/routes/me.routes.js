@@ -1,0 +1,13 @@
+"use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+const express_1 = __importDefault(require("express"));
+const me_controller_js_1 = require("../controller/me.controller.js");
+const auth_middleware_js_1 = require("../middlewares/auth.middleware.js");
+const meRouter = express_1.default.Router();
+meRouter.get("/stats", auth_middleware_js_1.protect, me_controller_js_1.getMyStatsHandler);
+meRouter.patch("/", auth_middleware_js_1.protect, me_controller_js_1.updateMyProfileHandler);
+meRouter.delete("/", auth_middleware_js_1.protect, me_controller_js_1.deleteMyAccountHandler);
+exports.default = meRouter;

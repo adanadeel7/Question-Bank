@@ -49,9 +49,13 @@ export function History() {
     };
   }, []);
 
-  const rows = useMemo(() => {
+  const validEntries = useMemo(() => {
     if (!entries) return [];
-    return entries.filter((e) => {
+    return entries.filter((e): e is ApiHistoryEntry & { question: NonNullable<ApiHistoryEntry["question"]> } => Boolean(e.question));
+  }, [entries]);
+
+  const rows = useMemo(() => {
+    return validEntries.filter((e) => {
       const max = e.question.marks;
       const got = e.marksScored;
       return (
@@ -62,7 +66,7 @@ export function History() {
           (band === "zero" && got === 0))
       );
     });
-  }, [entries, topic, band]);
+  }, [validEntries, topic, band]);
 
   const filtered = topic !== "All topics" || band !== "all";
 

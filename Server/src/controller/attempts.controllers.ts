@@ -19,7 +19,7 @@ async function createAttemptHandler(req: Request, res: Response) {
 
     const { question, marksScored, timeTaken } = result.data;
 
-    const questionDoc = await Question.findById(question);
+    const questionDoc = await Question.findOne({ _id: question, state: "reviewed" });
 
     if (!questionDoc) {
       return res.status(404).json({

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { getQuestionsRequest, type ApiQuestion } from "../../lib/api";
+import { getAdminQuestionsRequest, type ApiQuestion } from "../../lib/api";
 
 export function AdminDashboard() {
   const [questions, setQuestions] = useState<ApiQuestion[] | null>(null);
@@ -9,7 +9,7 @@ export function AdminDashboard() {
 
   useEffect(() => {
     let cancelled = false;
-    getQuestionsRequest({})
+    getAdminQuestionsRequest({})
       .then((res) => {
         if (!cancelled) setQuestions(res.questions);
       })
@@ -100,7 +100,7 @@ export function AdminDashboard() {
                       {reviewPct}%
                     </span>
                   </div>
-                  <span className="text-right font-display text-[15px] font-semibold [font-variant-numeric:tabular-nums]">{total}</span>
+                  <span className="text-right font-display text-[15px] font-semibold [font-variant-numeric:tabular-nums]">{reviewed}</span>
                   <span
                     className="text-right text-sm [font-variant-numeric:tabular-nums]"
                     style={{ color: inReview > 0 ? "var(--color-ember)" : "var(--color-admin-graphite)" }}
@@ -110,8 +110,7 @@ export function AdminDashboard() {
                 </div>
               </div>
               <p className="mt-2.5 text-[13px] text-admin-graphite">
-                Every question here is already live to students regardless of review state — "reviewed" is a
-                quality-check flag, not a publish gate yet.
+                Only reviewed questions are visible to students. Approve remaining drafts in the Ingestion review queue.
               </p>
             </section>
           </>

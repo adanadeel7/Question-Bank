@@ -1,11 +1,14 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import {
   ApiError,
+  deleteAccountRequest,
   loginRequest,
   logoutRequest,
   refreshRequest,
   registerRequest,
   setAccessToken as setApiAccessToken,
+  setAuthCallbacks,
+  updateProfileRequest,
   type ApiUser,
 } from "../lib/api";
 
@@ -16,6 +19,13 @@ interface AuthContextValue {
   login: (email: string, password: string) => Promise<void>;
   register: (name: string, email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
+  updateProfile: (body: {
+    name?: string;
+    examSession?: string;
+    subjects?: string[];
+    onboardingCompleted?: boolean;
+  }) => Promise<ApiUser>;
+  deleteAccount: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -26,6 +36,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    setAuthCallbacks({
+      onRefreshed: (token, refreshedUser) => {
+        setAccessToken(token);
+        setUser(refreshedUser);
+      },
+      onExpired: () => {
+        setUser(null);
+        setAccessToken(null);
+      },
+    });
+
     refreshRequest()
       .then((data) => {
         setUser(data.user);
@@ -33,9 +54,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setApiAccessToken(data.accessToken);
       })
       .catch((err) => {
-        // Only a genuine 401 means "not logged in" — a rate limit (429) or
-        // network hiccup here doesn't mean the refresh cookie is invalid,
-        // so don't wipe a session that might still be perfectly valid.
         if (err instanceof ApiError && err.status === 401) {
           setUser(null);
           setAccessToken(null);
@@ -63,8 +81,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setApiAccessToken(null);
   }
 
+  async function updateProfile(body: {
+    name?: string;
+    examSession?: string;
+    subjects?: string[];
+    onboardingCompleted?: boolean;
+  }) {
+    const data = await updateProfileRequest(body);
+    setUser(data.user);
+    return data.user;
+  }
+
+  async function deleteAccount() {
+    await deleteAccountRequest();
+    setUser(null);
+    setAccessToken(null);
+    setApiAccessToken(null);
+  }
+
   return (
-    <AuthContext.Provider value={{ user, accessToken, loading, login, register, logout }}>
+    <AuthContext.Provider
+      value={{ user, accessToken, loading, login, register, logout, updateProfile, deleteAccount }}
+    >
       {children}
     </AuthContext.Provider>
   );

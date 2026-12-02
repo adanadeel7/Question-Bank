@@ -6,6 +6,7 @@ import {
   getMarkingSchemeRequest,
   type ApiQuestion,
 } from "../lib/api";
+import { topicLabel } from "../lib/topics";
 
 const KEYS = [
   { key: "Enter", does: "Show marking scheme" },
@@ -87,6 +88,8 @@ export function PracticeSession() {
     setI((prev) => prev + 1);
     setRevealed(false);
     setMarkingScheme(null);
+    setMarkingSchemeError("");
+    setSubmitError("");
     setScore(null);
     setQuestionStartedAt(Date.now());
   }
@@ -135,10 +138,10 @@ export function PracticeSession() {
   const frac = score === null ? 0 : score / q.marks;
   const scoreNote =
     score === null ? "" :
-    frac === 1 ? "Full marks. This one moves out of your drill rotation." :
+    frac === 1 ? "Full marks. Your topic mastery moves up." :
     frac >= 0.6 ? "Most of the method marks. Mastery moves up a little." :
-    frac > 0 ? "Partial credit. This topic stays in tomorrow's drill." :
-    "Nothing yet. You'll see this question again in three days.";
+    frac > 0 ? "Partial credit. This topic stays near the top of your drill." :
+    "Nothing yet. This topic stays a priority in your weakest-topics drill.";
 
   const mins = Math.floor(seconds / 60);
   const secs = seconds % 60;
@@ -185,7 +188,7 @@ export function PracticeSession() {
             </figure>
 
             <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded bg-tint px-2.5 py-1.5 text-[13px] font-medium text-ink">{q.topic}</span>
+              <span className="rounded bg-tint px-2.5 py-1.5 text-[13px] font-medium text-ink">{topicLabel(q.topic)}</span>
             </div>
 
             {!revealed && (

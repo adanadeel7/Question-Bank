@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { getQuestionsRequest, deleteQuestionRequest, reviewQuestionRequest, type ApiQuestion } from "../../lib/api";
+import { getAdminQuestionsRequest, deleteQuestionRequest, reviewQuestionRequest, type ApiQuestion } from "../../lib/api";
 import { TOPIC_OPTIONS, topicLabel } from "../../lib/topics";
 
 const STATE_COLOR: Record<string, string> = {
@@ -21,7 +21,7 @@ export function AdminBrowseQuestions() {
 
   useEffect(() => {
     let cancelled = false;
-    getQuestionsRequest({})
+    getAdminQuestionsRequest({})
       .then((res) => {
         if (!cancelled) setQuestions(res.questions);
       })
@@ -74,6 +74,7 @@ export function AdminBrowseQuestions() {
       setQuestions((prev) => prev && prev.filter((x) => x._id !== q._id));
     } catch (err) {
       setRowError(err instanceof Error ? err.message : "Could not delete this question");
+    } finally {
       setBusyId(null);
     }
   }

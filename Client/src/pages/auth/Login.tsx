@@ -1,19 +1,21 @@
+import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { AuthLayout } from "../../components/AuthLayout";
 import { AuthForm } from "../../components/AuthForm";
 import { useAuth } from "../../context/AuthContext";
-
-const SUBJECTS = [
-  { subject: "Mathematics 9709", count: "1,284" },
-  { subject: "Physics 9702", count: "967" },
-  { subject: "Chemistry 9701", count: "612" },
-  { subject: "Further Maths 9231", count: "238" },
-];
+import { getPublicCatalogRequest } from "../../lib/api";
 
 export function Login() {
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const [mathCount, setMathCount] = useState<number | null>(null);
+
+  useEffect(() => {
+    getPublicCatalogRequest()
+      .then((data) => setMathCount(data.totalQuestions))
+      .catch(() => setMathCount(0));
+  }, []);
 
   async function handleSubmit({ email, password }: { email: string; password: string }) {
     await login(email, password);
@@ -21,16 +23,29 @@ export function Login() {
     navigate(afterVerify ? "/onboarding" : "/dashboard");
   }
 
+  const subjects = [
+    {
+      subject: "Mathematics 9709",
+      count: mathCount === null ? "…" : mathCount.toLocaleString("en-GB"),
+    },
+    { subject: "Physics 9702", count: "In review" },
+    { subject: "Chemistry 9701", count: "In review" },
+  ];
+
   return (
     <AuthLayout
       heading="Back to it."
-      subheading="Sign in to pick up your drill and keep your streak."
-      footNote="Trouble signing in? Email help@questionbank.example and we will sort it out."
+      subheading="Sign in to pick up your drill and track your mastery."
+      footNote="Need a fresh verification link or password reset? Use the options above."
       asideHeading="What is in the bank"
-      asideBlurb="3,101 past-paper questions, each cropped from a real paper with its marking scheme attached."
+      asideBlurb={
+        mathCount === null
+          ? "Loading live past-paper question counts…"
+          : `${mathCount.toLocaleString("en-GB")} reviewed past-paper questions, each cropped from a real paper with its marking scheme attached.`
+      }
       asideContent={
         <div className="border-t border-line">
-          {SUBJECTS.map((c) => (
+          {subjects.map((c) => (
             <div
               key={c.subject}
               className="flex items-baseline justify-between gap-[14px] border-b border-line py-3"

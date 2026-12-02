@@ -1,0 +1,364 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.createQuestionHandler = createQuestionHandler;
+exports.getQuestionHandler = getQuestionHandler;
+exports.getAdminQuestionsHandler = getAdminQuestionsHandler;
+exports.getAdminQuestionByIdHandler = getAdminQuestionByIdHandler;
+exports.getPublicCatalogHandler = getPublicCatalogHandler;
+exports.getMarkingSchemeHandler = getMarkingSchemeHandler;
+exports.reviewQuestionHandler = reviewQuestionHandler;
+exports.updateQuestionHandler = updateQuestionHandler;
+exports.deleteQuestionHandler = deleteQuestionHandler;
+const Questions_models_js_1 = require("../models/Questions.models.js");
+const Attempt_models_js_1 = require("../models/Attempt.models.js");
+const createQuestion_schema_js_1 = require("./createQuestion.schema.js");
+const cloudinaryUpload_js_1 = require("../config/cloudinaryUpload.js");
+const getQuestions_schema_js_1 = require("./getQuestions.schema.js");
+const upload_middleware_js_1 = require("../middlewares/upload.middleware.js");
+const OBJECT_ID_REGEX = /^[0-9a-fA-F]{24}$/;
+async function createQuestionHandler(req, res) {
+    let uploadedPublicIds = [];
+    try {
+        const result = createQuestion_schema_js_1.createQuestionSchema.safeParse(req.body);
+        if (!result.success) {
+            return res.status(400).json({
+                message: "Invalid data",
+                errors: result.error.flatten(),
+            });
+        }
+        const files = req.files;
+        const contentFile = files?.content?.[0];
+        const markingSchemeFile = files?.marking_scheme?.[0];
+        if (!contentFile || !markingSchemeFile) {
+            return res.status(400).json({
+                message: "Both content and marking_scheme images are required",
+            });
+        }
+        if (!(0, upload_middleware_js_1.isAllowedImageBuffer)(contentFile.buffer) ||
+            !(0, upload_middleware_js_1.isAllowedImageBuffer)(markingSchemeFile.buffer)) {
+            return res.status(400).json({
+                message: "Uploaded files must be valid PNG, JPEG, or WebP images",
+            });
+        }
+        const [content, marking_scheme] = await Promise.all([
+            (0, cloudinaryUpload_js_1.uploadBufferToCloudinary)(contentFile.buffer),
+            (0, cloudinaryUpload_js_1.uploadBufferToCloudinary)(markingSchemeFile.buffer),
+        ]);
+        uploadedPublicIds = [content.publicId, marking_scheme.publicId];
+        const question = await Questions_models_js_1.Question.create({
+            ...result.data,
+            content,
+            marking_scheme,
+            state: "tagged",
+        });
+        return res.status(201).json({
+            message: "Question created",
+            question,
+        });
+    }
+    catch (error) {
+        if (uploadedPublicIds.length > 0) {
+            await Promise.allSettled(uploadedPublicIds.map((pid) => (0, cloudinaryUpload_js_1.deleteFromCloudinary)(pid)));
+        }
+        console.error("Create question error:", error);
+        return res.status(500).json({
+            message: "Internal Error",
+        });
+    }
+}
+async function getQuestionHandler(req, res) {
+    const result = getQuestions_schema_js_1.getQuestionsSchema.safeParse(req.query);
+    if (!result.success) {
+        return res.status(400).json({
+            message: "Invalid data",
+            errors: result.error.flatten(),
+        });
+    }
+    const { topics, sessions, variants, from, to, unseen } = result.data;
+    // Students only ever see reviewed questions
+    const filter = { state: "reviewed" };
+    if (topics.length > 0) {
+        filter.topic = { $in: topics };
+    }
+    if (sessions.length > 0) {
+        filter.session = { $in: sessions };
+    }
+    if (variants.length > 0) {
+        filter.variant = { $in: variants };
+    }
+    if (from !== undefined || to !== undefined) {
+        filter.year = {};
+        if (from !== undefined)
+            filter.year.$gte = from;
+        if (to !== undefined)
+            filter.year.$lte = to;
+    }
+    try {
+        if (unseen) {
+            const attemptedIds = await Attempt_models_js_1.Attempt.distinct("question", {
+                user: req.user.id,
+            });
+            filter._id = { $nin: attemptedIds };
+        }
+        const questions = await Questions_models_js_1.Question.find(filter)
+            .select("-marking_scheme")
+            .sort({ year: -1, variant: 1, question_number: 1 });
+        return res.status(200).json({
+            message: "Questions found",
+            questions,
+        });
+    }
+    catch (error) {
+        console.error("Get questions error:", error);
+        return res.status(500).json({
+            message: "Internal Error",
+        });
+    }
+}
+async function getAdminQuestionsHandler(req, res) {
+    const result = getQuestions_schema_js_1.getQuestionsSchema.safeParse(req.query);
+    if (!result.success) {
+        return res.status(400).json({
+            message: "Invalid data",
+            errors: result.error.flatten(),
+        });
+    }
+    const { topics, sessions, variants, from, to, state } = result.data;
+    const filter = {};
+    if (state) {
+        filter.state = state;
+    }
+    if (topics.length > 0) {
+        filter.topic = { $in: topics };
+    }
+    if (sessions.length > 0) {
+        filter.session = { $in: sessions };
+    }
+    if (variants.length > 0) {
+        filter.variant = { $in: variants };
+    }
+    if (from !== undefined || to !== undefined) {
+        filter.year = {};
+        if (from !== undefined)
+            filter.year.$gte = from;
+        if (to !== undefined)
+            filter.year.$lte = to;
+    }
+    try {
+        const questions = await Questions_models_js_1.Question.find(filter).sort({ createdAt: -1 });
+        return res.status(200).json({
+            message: "Questions found",
+            questions,
+        });
+    }
+    catch (error) {
+        console.error("Admin get questions error:", error);
+        return res.status(500).json({ message: "Internal Error" });
+    }
+}
+async function getAdminQuestionByIdHandler(req, res) {
+    const id = req.params.id;
+    if (!OBJECT_ID_REGEX.test(id)) {
+        return res.status(400).json({ message: "Invalid question id" });
+    }
+    try {
+        const question = await Questions_models_js_1.Question.findById(id);
+        if (!question) {
+            return res.status(404).json({ message: "Question not found" });
+        }
+        return res.status(200).json({ message: "Question found", question });
+    }
+    catch (error) {
+        console.error("Admin get question by id error:", error);
+        return res.status(500).json({ message: "Internal Error" });
+    }
+}
+async function getPublicCatalogHandler(_req, res) {
+    try {
+        const [topicAgg, sampleQuestion] = await Promise.all([
+            Questions_models_js_1.Question.aggregate([
+                { $match: { state: "reviewed" } },
+                {
+                    $group: {
+                        _id: "$topic",
+                        count: { $sum: 1 },
+                        minYear: { $min: "$year" },
+                        maxYear: { $max: "$year" },
+                    },
+                },
+            ]),
+            Questions_models_js_1.Question.findOne({ state: "reviewed" })
+                .sort({ year: -1, createdAt: -1 })
+                .select("subject code year session variant question_number topic marks text content marking_scheme"),
+        ]);
+        const aggMap = new Map(topicAgg.map((row) => [row._id, row]));
+        const topics = Questions_models_js_1.TOPICS.map((slug) => {
+            const row = aggMap.get(slug);
+            return {
+                slug,
+                count: row?.count ?? 0,
+                minYear: row?.minYear ?? null,
+                maxYear: row?.maxYear ?? null,
+            };
+        });
+        const totalQuestions = topics.reduce((sum, t) => sum + t.count, 0);
+        return res.status(200).json({
+            totalQuestions,
+            topics,
+            sampleQuestion: sampleQuestion ?? null,
+        });
+    }
+    catch (error) {
+        console.error("Public catalog error:", error);
+        return res.status(500).json({ message: "Internal Error" });
+    }
+}
+async function getMarkingSchemeHandler(req, res) {
+    const id = req.params.id;
+    if (!OBJECT_ID_REGEX.test(id)) {
+        return res.status(400).json({
+            message: "Invalid question id",
+        });
+    }
+    try {
+        const query = req.user?.role === "admin" ? { _id: id } : { _id: id, state: "reviewed" };
+        const question = await Questions_models_js_1.Question.findOne(query).select("marking_scheme marks");
+        if (!question) {
+            return res.status(404).json({
+                message: "Question not found",
+            });
+        }
+        return res.status(200).json({
+            message: "Marking scheme found",
+            marking_scheme: question.marking_scheme,
+            marks: question.marks,
+        });
+    }
+    catch (error) {
+        console.error("Get marking scheme error:", error);
+        return res.status(500).json({
+            message: "Internal Error",
+        });
+    }
+}
+async function reviewQuestionHandler(req, res) {
+    const id = req.params.id;
+    if (!OBJECT_ID_REGEX.test(id)) {
+        return res.status(400).json({
+            message: "Invalid question id",
+        });
+    }
+    try {
+        const question = await Questions_models_js_1.Question.findByIdAndUpdate(id, { state: "reviewed" }, { new: true });
+        if (!question) {
+            return res.status(404).json({
+                message: "Question not found",
+            });
+        }
+        return res.status(200).json({
+            message: "Question marked reviewed",
+            question,
+        });
+    }
+    catch (error) {
+        console.error("Review question error:", error);
+        return res.status(500).json({
+            message: "Internal Error",
+        });
+    }
+}
+async function updateQuestionHandler(req, res) {
+    const id = req.params.id;
+    if (!OBJECT_ID_REGEX.test(id)) {
+        return res.status(400).json({
+            message: "Invalid question id",
+        });
+    }
+    const newlyUploadedPublicIds = [];
+    try {
+        const result = createQuestion_schema_js_1.updateQuestionSchema.safeParse(req.body);
+        if (!result.success) {
+            return res.status(400).json({
+                message: "Invalid data",
+                errors: result.error.flatten(),
+            });
+        }
+        const existing = await Questions_models_js_1.Question.findById(id);
+        if (!existing) {
+            return res.status(404).json({
+                message: "Question not found",
+            });
+        }
+        const files = req.files;
+        const contentFile = files?.content?.[0];
+        const markingSchemeFile = files?.marking_scheme?.[0];
+        if ((contentFile && !(0, upload_middleware_js_1.isAllowedImageBuffer)(contentFile.buffer)) ||
+            (markingSchemeFile && !(0, upload_middleware_js_1.isAllowedImageBuffer)(markingSchemeFile.buffer))) {
+            return res.status(400).json({
+                message: "Uploaded files must be valid PNG, JPEG, or WebP images",
+            });
+        }
+        const updateData = { ...result.data };
+        const oldPublicIdsToDelete = [];
+        if (contentFile) {
+            const newContent = await (0, cloudinaryUpload_js_1.uploadBufferToCloudinary)(contentFile.buffer);
+            newlyUploadedPublicIds.push(newContent.publicId);
+            oldPublicIdsToDelete.push(existing.content.publicId);
+            updateData.content = newContent;
+        }
+        if (markingSchemeFile) {
+            const newMarkingScheme = await (0, cloudinaryUpload_js_1.uploadBufferToCloudinary)(markingSchemeFile.buffer);
+            newlyUploadedPublicIds.push(newMarkingScheme.publicId);
+            oldPublicIdsToDelete.push(existing.marking_scheme.publicId);
+            updateData.marking_scheme = newMarkingScheme;
+        }
+        const question = await Questions_models_js_1.Question.findByIdAndUpdate(id, updateData, { new: true });
+        // Only delete old assets AFTER the database update succeeds
+        if (oldPublicIdsToDelete.length > 0) {
+            await Promise.allSettled(oldPublicIdsToDelete.map((pid) => (0, cloudinaryUpload_js_1.deleteFromCloudinary)(pid)));
+        }
+        return res.status(200).json({
+            message: "Question updated",
+            question,
+        });
+    }
+    catch (error) {
+        if (newlyUploadedPublicIds.length > 0) {
+            await Promise.allSettled(newlyUploadedPublicIds.map((pid) => (0, cloudinaryUpload_js_1.deleteFromCloudinary)(pid)));
+        }
+        console.error("Update question error:", error);
+        return res.status(500).json({
+            message: "Internal Error",
+        });
+    }
+}
+async function deleteQuestionHandler(req, res) {
+    const id = req.params.id;
+    if (!OBJECT_ID_REGEX.test(id)) {
+        return res.status(400).json({
+            message: "Invalid question id",
+        });
+    }
+    try {
+        const existing = await Questions_models_js_1.Question.findById(id);
+        if (!existing) {
+            return res.status(404).json({
+                message: "Question not found",
+            });
+        }
+        await Questions_models_js_1.Question.findByIdAndDelete(id);
+        await Promise.allSettled([
+            (0, cloudinaryUpload_js_1.deleteFromCloudinary)(existing.content.publicId),
+            (0, cloudinaryUpload_js_1.deleteFromCloudinary)(existing.marking_scheme.publicId),
+        ]);
+        return res.status(200).json({
+            message: "Question deleted",
+        });
+    }
+    catch (error) {
+        console.error("Delete question error:", error);
+        return res.status(500).json({
+            message: "Internal Error",
+        });
+    }
+}

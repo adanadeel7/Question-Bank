@@ -1,0 +1,26 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.getQuestionsSchema = void 0;
+const zod_1 = require("zod");
+const Questions_models_js_1 = require("../models/Questions.models.js");
+const multiSelect = zod_1.z
+    .union([zod_1.z.string(), zod_1.z.array(zod_1.z.string())])
+    .optional()
+    .transform((v) => (v === undefined ? [] : Array.isArray(v) ? v : [v]))
+    .transform((arr) => arr.filter((item) => item.trim() !== ""));
+const variantList = multiSelect.pipe(zod_1.z.array(zod_1.z.string().regex(/^\d+$/, "Variant must be an integer").transform(Number)));
+const topicList = multiSelect.pipe(zod_1.z.array(zod_1.z.enum(Questions_models_js_1.TOPICS)));
+const optionalYear = zod_1.z.preprocess((v) => (v === "" || v === undefined ? undefined : v), zod_1.z.coerce.number().int().min(1990).max(2100).optional());
+const getQuestionsSchema = zod_1.z.object({
+    topics: topicList,
+    sessions: multiSelect,
+    variants: variantList,
+    from: optionalYear,
+    to: optionalYear,
+    unseen: zod_1.z
+        .enum(["true", "false"])
+        .optional()
+        .transform((v) => v === "true"),
+    state: zod_1.z.enum(["cropped", "tagged", "reviewed"]).optional(),
+});
+exports.getQuestionsSchema = getQuestionsSchema;

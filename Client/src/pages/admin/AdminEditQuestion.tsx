@@ -1,47 +1,81 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useLocation } from "react-router-dom";
-import { getMarkingSchemeRequest, updateQuestionRequest, type ApiQuestion } from "../../lib/api";
+import {
+  getAdminQuestionByIdRequest,
+  getMarkingSchemeRequest,
+  updateQuestionRequest,
+  type ApiQuestion,
+} from "../../lib/api";
 import { TOPIC_OPTIONS } from "../../lib/topics";
 import { ImageField } from "../../components/admin/ImageCropField";
 
 const SESSIONS = ["May/June", "Oct/Nov", "Feb/Mar"];
 const VARIANTS = ["1", "2", "3"];
-const YEARS = [2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024];
+const YEARS = [2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025];
 
 export function AdminEditQuestion() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const location = useLocation();
-  const question = (location.state as { question?: ApiQuestion } | null)?.question ?? null;
+  const initialQuestion = (location.state as { question?: ApiQuestion } | null)?.question ?? null;
 
-  const [session, setSession] = useState(question?.session ?? SESSIONS[0]);
-  const [variant, setVariant] = useState(String(question?.variant ?? VARIANTS[0]));
-  const [year, setYear] = useState(question?.year ?? YEARS[YEARS.length - 1]);
-  const [questionNumber, setQuestionNumber] = useState(String(question?.question_number ?? ""));
-  const [marks, setMarks] = useState(String(question?.marks ?? ""));
-  const [topic, setTopic] = useState(question?.topic ?? TOPIC_OPTIONS[0].value);
-  const [text, setText] = useState(question?.text ?? "");
+  const [question, setQuestion] = useState<ApiQuestion | null>(initialQuestion);
+  const [loadingQuestion, setLoadingQuestion] = useState(!initialQuestion && Boolean(id));
+  const [session, setSession] = useState(initialQuestion?.session ?? SESSIONS[0]);
+  const [variant, setVariant] = useState(String(initialQuestion?.variant ?? VARIANTS[0]));
+  const [year, setYear] = useState(initialQuestion?.year ?? YEARS[YEARS.length - 1]);
+  const [questionNumber, setQuestionNumber] = useState(String(initialQuestion?.question_number ?? ""));
+  const [marks, setMarks] = useState(String(initialQuestion?.marks ?? ""));
+  const [topic, setTopic] = useState(initialQuestion?.topic ?? TOPIC_OPTIONS[0].value);
+  const [text, setText] = useState(initialQuestion?.text ?? "");
   const [contentFile, setContentFile] = useState<File | null>(null);
   const [schemeFile, setSchemeFile] = useState<File | null>(null);
-  const [schemeUrl, setSchemeUrl] = useState<string | undefined>(undefined);
+  const [schemeUrl, setSchemeUrl] = useState<string | undefined>(initialQuestion?.marking_scheme?.url);
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (!id) return;
+    if (!id || initialQuestion) return;
+    let cancelled = false;
+    setLoadingQuestion(true);
+    getAdminQuestionByIdRequest(id)
+      .then((res) => {
+        if (cancelled) return;
+        const q = res.question;
+        setQuestion(q);
+        setSession(q.session);
+        setVariant(String(q.variant));
+        setYear(q.year);
+        setQuestionNumber(String(q.question_number));
+        setMarks(String(q.marks));
+        setTopic(q.topic);
+        setText(q.text);
+        setSchemeUrl(q.marking_scheme?.url);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err instanceof Error ? err.message : "Could not load question");
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingQuestion(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [id, initialQuestion]);
+
+  useEffect(() => {
+    if (!id || schemeUrl) return;
     let cancelled = false;
     getMarkingSchemeRequest(id)
       .then((res) => {
         if (!cancelled) setSchemeUrl(res.marking_scheme.url);
       })
-      .catch(() => {
-        // Preview is a nice-to-have — leave it blank if this fails.
-      });
+      .catch(() => {});
     return () => {
       cancelled = true;
     };
-  }, [id]);
+  }, [id, schemeUrl]);
 
   const valid = questionNumber.trim() !== "" && marks.trim() !== "" && text.trim() !== "";
 
@@ -53,8 +87,8 @@ export function AdminEditQuestion() {
     setError("");
 
     const formData = new FormData();
-    formData.set("subject", "Mathematics");
-    formData.set("code", "9709");
+    formData.set("subject", question?.subject ?? "Mathematics");
+    formData.set("code", String(question?.code ?? 9709));
     formData.set("variant", variant);
     formData.set("session", session);
     formData.set("year", String(year));
@@ -74,10 +108,18 @@ export function AdminEditQuestion() {
     }
   }
 
+  if (loadingQuestion) {
+    return (
+      <div className="min-h-screen bg-admin-paper px-5 py-8 font-body text-[14px] text-admin-graphite">
+        Loading question…
+      </div>
+    );
+  }
+
   if (!question) {
     return (
       <div className="min-h-screen bg-admin-paper px-5 py-8 font-body text-[14px] text-admin-ink">
-        <p className="mb-3 text-sm text-ember">No question loaded — open this page from the "All questions" list.</p>
+        <p className="mb-3 text-sm text-ember">{error || "Question not found."}</p>
         <Link to="/admin/questions/all" className="text-sm font-medium text-cobalt hover:underline">Back to all questions</Link>
       </div>
     );

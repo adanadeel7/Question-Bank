@@ -1,21 +1,68 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { NavRail } from "../components/NavRail";
 import { useAuth } from "../context/AuthContext";
+import { forgotPasswordRequest } from "../lib/api";
 
 const SESSIONS = ["May/June 2026", "Oct/Nov 2026", "Feb/Mar 2026", "Not sure yet"];
 
 export function ProfileSettings() {
-  const { user, logout } = useAuth();
+  const { user, logout, updateProfile, deleteAccount } = useAuth();
   const navigate = useNavigate();
-  const [session, setSession] = useState("May/June 2026");
+  const [session, setSession] = useState(user?.examSession ?? "May/June 2026");
   const [saved, setSaved] = useState(false);
-  const [pwSent, setPwSent] = useState(false);
-  const [deleteState, setDeleteState] = useState<"idle" | "confirming" | "deleted">("idle");
+  const [saveError, setSaveError] = useState("");
+  const [pwState, setPwState] = useState<"idle" | "sending" | "sent" | "error">("idle");
+  const [pwError, setPwError] = useState("");
+  const [deleteState, setDeleteState] = useState<"idle" | "confirming" | "deleting">("idle");
+  const [deleteError, setDeleteError] = useState("");
+
+  useEffect(() => {
+    if (user?.examSession) setSession(user.examSession);
+  }, [user?.examSession]);
 
   function flashSaved() {
     setSaved(true);
     setTimeout(() => setSaved(false), 1600);
+  }
+
+  async function handleSelectSession(name: string) {
+    const previous = session;
+    setSession(name);
+    setSaveError("");
+    try {
+      await updateProfile({ examSession: name });
+      flashSaved();
+    } catch (err) {
+      setSession(previous);
+      setSaveError(err instanceof Error ? err.message : "Could not save exam session");
+    }
+  }
+
+  async function handlePasswordReset() {
+    if (!user?.email || pwState === "sending") return;
+    setPwState("sending");
+    setPwError("");
+    try {
+      await forgotPasswordRequest(user.email);
+      setPwState("sent");
+    } catch (err) {
+      setPwState("error");
+      setPwError(err instanceof Error ? err.message : "Could not send reset email");
+    }
+  }
+
+  async function handleDeleteAccount() {
+    if (deleteState === "deleting") return;
+    setDeleteState("deleting");
+    setDeleteError("");
+    try {
+      await deleteAccount();
+      navigate("/");
+    } catch (err) {
+      setDeleteState("confirming");
+      setDeleteError(err instanceof Error ? err.message : "Could not delete account");
+    }
   }
 
   async function handleSignOut() {
@@ -36,6 +83,7 @@ export function ProfileSettings() {
           </span>
         </div>
         <p className="mb-7 text-[15px] text-graphite">Signed in as {user?.email}.</p>
+        {saveError && <p className="mb-4 text-sm text-ember">{saveError}</p>}
 
         <div className="grid grid-cols-[190px_minmax(0,1fr)] items-start gap-11 max-[1000px]:grid-cols-1">
           <nav className="sticky top-[34px] flex flex-col gap-0.5 max-[1000px]:hidden">
@@ -59,7 +107,7 @@ export function ProfileSettings() {
                     <button
                       key={name}
                       type="button"
-                      onClick={() => { setSession(name); flashSaved(); }}
+                      onClick={() => handleSelectSession(name)}
                       className="cursor-pointer rounded-lg px-4 py-3 font-body text-sm transition-colors hover:border-graphite"
                       style={{ border: `1px solid ${on ? "var(--color-ink)" : "var(--color-line)"}`, background: on ? "var(--color-ink)" : "transparent", color: on ? "var(--color-paper)" : "var(--color-ink)", fontWeight: on ? 600 : 500 }}
                     >
@@ -99,22 +147,29 @@ export function ProfileSettings() {
               <p className="mb-3.5 text-sm text-graphite">Signed in as {user?.email}.</p>
 
               <div className="mb-6.5 flex flex-wrap gap-2.5">
-                <button type="button" onClick={() => setPwSent(true)} className="cursor-pointer rounded-lg border border-line bg-transparent px-[18px] py-3 font-body text-[15px] font-medium text-ink hover:border-graphite">
-                  Change password
+                <button
+                  type="button"
+                  disabled={pwState === "sending"}
+                  onClick={handlePasswordReset}
+                  className="cursor-pointer rounded-lg border border-line bg-transparent px-[18px] py-3 font-body text-[15px] font-medium text-ink hover:border-graphite disabled:opacity-50"
+                >
+                  {pwState === "sending" ? "Sending reset link…" : "Change password"}
                 </button>
                 <button type="button" onClick={handleSignOut} className="cursor-pointer rounded-lg border border-line bg-transparent px-[18px] py-3 font-body text-[15px] font-medium text-ink hover:border-graphite">
                   Sign out
                 </button>
               </div>
-              {pwSent && (
-                <p className="-mt-4 mb-6.5 text-sm text-ember">Password reset email sent to {user?.email}. It expires in one hour.</p>
+              {pwState === "sent" && (
+                <p className="-mt-4 mb-6.5 text-sm text-ember">Password reset email sent to {user?.email}. It expires in 15 minutes.</p>
+              )}
+              {pwState === "error" && pwError && (
+                <p className="-mt-4 mb-6.5 text-sm text-ember">{pwError}</p>
               )}
 
               <div className="rounded-[10px] border border-line px-5 py-4.5">
                 <h3 className="mb-1 font-display text-base font-semibold">Delete this account</h3>
                 <p className="mb-3.5 text-sm leading-[1.55] text-graphite">
-                  Removes your account, your attempts, and your mastery record. Your email is gone from our systems
-                  within 24 hours. This cannot be undone.
+                  Removes your account, your attempts, and your mastery record immediately. This cannot be undone.
                 </p>
 
                 {deleteState === "idle" && (
@@ -126,25 +181,28 @@ export function ProfileSettings() {
                     Delete account
                   </button>
                 )}
-                {deleteState === "confirming" && (
+                {(deleteState === "confirming" || deleteState === "deleting") && (
                   <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2.5">
-                    <button type="button" onClick={() => setDeleteState("deleted")} className="cursor-pointer rounded-lg border-none bg-ember px-[18px] py-3 font-body text-[15px] font-semibold text-cobalt-ink">
-                      Yes, delete everything
+                    <button
+                      type="button"
+                      disabled={deleteState === "deleting"}
+                      onClick={handleDeleteAccount}
+                      className="cursor-pointer rounded-lg border-none bg-ember px-[18px] py-3 font-body text-[15px] font-semibold text-cobalt-ink disabled:opacity-50"
+                    >
+                      {deleteState === "deleting" ? "Deleting…" : "Yes, delete everything"}
                     </button>
-                    <button type="button" onClick={() => setDeleteState("idle")} className="cursor-pointer rounded-lg border border-line bg-transparent px-[18px] py-3 font-body text-[15px] font-medium text-ink hover:border-graphite">
+                    <button
+                      type="button"
+                      disabled={deleteState === "deleting"}
+                      onClick={() => setDeleteState("idle")}
+                      className="cursor-pointer rounded-lg border border-line bg-transparent px-[18px] py-3 font-body text-[15px] font-medium text-ink hover:border-graphite"
+                    >
                       Keep my account
                     </button>
                     <span className="text-sm text-graphite">This is immediate. There is no grace period.</span>
                   </div>
                 )}
-                {deleteState === "deleted" && (
-                  <p className="text-[15px] font-medium">
-                    Account deleted. In the real app you would be signed out now.{" "}
-                    <button type="button" onClick={() => setDeleteState("idle")} className="cursor-pointer border-none bg-transparent p-0 font-body text-[15px] font-semibold text-cobalt hover:underline">
-                      Reset this screen
-                    </button>
-                  </p>
-                )}
+                {deleteError && <p className="mt-3 text-sm text-ember">{deleteError}</p>}
               </div>
             </section>
           </div>

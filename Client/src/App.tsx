@@ -1,9 +1,10 @@
-import { Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
 import { Landing } from "./pages/Landing";
 import { TopicBrowse } from "./pages/TopicBrowse";
 import { Login } from "./pages/auth/Login";
 import { Signup } from "./pages/auth/Signup";
 import { VerifyEmail } from "./pages/auth/VerifyEmail";
+import { ResetPassword } from "./pages/auth/ResetPassword";
 import { Onboarding } from "./pages/onboarding/Onboarding";
 import { Dashboard } from "./pages/Dashboard";
 import { PracticeSession } from "./pages/PracticeSession";
@@ -14,7 +15,6 @@ import { TopicPicker } from "./pages/TopicPicker";
 import { ProfileSettings } from "./pages/ProfileSettings";
 import { NotBuiltYet } from "./pages/NotBuiltYet";
 import { AdminIngestionQueue } from "./pages/admin/AdminIngestionQueue";
-import { AdminQuestionEditor } from "./pages/admin/AdminQuestionEditor";
 import { AdminDashboard } from "./pages/admin/AdminDashboard";
 import { AdminAddQuestion } from "./pages/admin/AdminAddQuestion";
 import { AdminBrowseQuestions } from "./pages/admin/AdminBrowseQuestions";
@@ -29,6 +29,7 @@ function App() {
       <Route path="/login" element={<Login />} />
       <Route path="/signup" element={<Signup />} />
       <Route path="/auth/verify-email" element={<VerifyEmail />} />
+      <Route path="/auth/reset-password" element={<ResetPassword />} />
       <Route
         path="/onboarding"
         element={
@@ -129,7 +130,7 @@ function App() {
         path="/admin/questions/editor"
         element={
           <ProtectedRoute requireAdmin>
-            <AdminQuestionEditor />
+            <Navigate to="/admin/queue" replace />
           </ProtectedRoute>
         }
       />

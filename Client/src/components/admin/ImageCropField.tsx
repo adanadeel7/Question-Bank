@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 interface Rect { x: number; y: number; w: number; h: number }
 
@@ -163,8 +163,20 @@ export function ImageField({
   label, file, onChange, initialUrl,
 }: { label: string; file: File | null; onChange: (f: File | null) => void; initialUrl?: string }) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const previewUrl = file ? URL.createObjectURL(file) : initialUrl ?? null;
+  const [objectUrl, setObjectUrl] = useState<string | null>(null);
   const [cropSrc, setCropSrc] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!file) {
+      setObjectUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    setObjectUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+
+  const previewUrl = objectUrl ?? initialUrl ?? null;
 
   function handlePicked(picked: File | null) {
     if (!picked) return;

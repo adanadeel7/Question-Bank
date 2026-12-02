@@ -49,6 +49,10 @@ function DashboardContent({
   const ranked = [...rows].sort((a, b) => b.mastery - a.mastery);
   const weakest = ranked.slice(-3).reverse();
   const weak = weakest[0];
+  const unseenInWeakest = weakest.reduce((sum, t) => sum + Math.max(0, t.total - t.attempted), 0);
+  const drillCount = Math.min(DRILL_LENGTH, unseenInWeakest);
+  const estMinutes = Math.max(5, Math.round(drillCount * 4.5));
+  const activeTopicsCount = weakest.filter((t) => t.total > t.attempted).length || weakest.length;
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_296px] items-start gap-[46px] max-[1120px]:grid-cols-1">
@@ -68,19 +72,19 @@ function DashboardContent({
               <div className="flex flex-wrap items-baseline gap-x-[26px] gap-y-2.5">
                 <div className="flex items-baseline gap-[7px]">
                   <span className="font-display text-[21px] font-semibold [font-variant-numeric:tabular-nums]">
-                    8
+                    {drillCount}
                   </span>
-                  <span className="text-[15px] text-graphite">questions</span>
+                  <span className="text-[15px] text-graphite">{drillCount === 1 ? "question" : "questions"}</span>
                 </div>
                 <div className="flex items-baseline gap-[7px]">
                   <span className="font-display text-[21px] font-semibold [font-variant-numeric:tabular-nums]">
-                    ~35 min
+                    {drillCount > 0 ? `~${estMinutes} min` : "—"}
                   </span>
                   <span className="text-[15px] text-graphite">on paper</span>
                 </div>
                 <div className="flex items-baseline gap-[7px]">
-                  <span className="font-display text-[21px] font-semibold [font-variant-numeric:tabular-nums]">3</span>
-                  <span className="text-[15px] text-graphite">topics</span>
+                  <span className="font-display text-[21px] font-semibold [font-variant-numeric:tabular-nums]">{activeTopicsCount}</span>
+                  <span className="text-[15px] text-graphite">{activeTopicsCount === 1 ? "topic" : "topics"}</span>
                 </div>
               </div>
               <p className="mt-3.5 max-w-[44ch] text-[15px] leading-[1.55] text-graphite">

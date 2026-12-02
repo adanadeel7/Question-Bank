@@ -1,17 +1,32 @@
 const API_URL = import.meta.env.VITE_API_URL as string;
 
 let currentAccessToken: string | null = null;
+let onTokenRefreshed: ((token: string, user: ApiUser) => void) | null = null;
+let onAuthExpired: (() => void) | null = null;
+let refreshInFlight: Promise<string | null> | null = null;
 
 export function setAccessToken(token: string | null) {
   currentAccessToken = token;
 }
 
+export function setAuthCallbacks(callbacks: {
+  onRefreshed: (token: string, user: ApiUser) => void;
+  onExpired: () => void;
+}) {
+  onTokenRefreshed = callbacks.onRefreshed;
+  onAuthExpired = callbacks.onExpired;
+}
+
 export interface ApiUser {
   id: string;
+  name?: string;
   email: string;
   isEmailVerified: boolean;
   twoFactorEnabled: boolean;
   role: "student" | "admin";
+  examSession?: string;
+  subjects?: string[];
+  onboardingCompleted?: boolean;
 }
 
 export class ApiError extends Error {
@@ -25,9 +40,40 @@ export class ApiError extends Error {
   }
 }
 
+async function tryRefreshAccessToken(): Promise<string | null> {
+  if (refreshInFlight) return refreshInFlight;
+
+  refreshInFlight = (async () => {
+    try {
+      const res = await fetch(`${API_URL}/auth/refresh`, {
+        method: "POST",
+        credentials: "include",
+      });
+      if (!res.ok) {
+        if (res.status === 401) {
+          currentAccessToken = null;
+          onAuthExpired?.();
+        }
+        return null;
+      }
+      const data = (await res.json()) as { accessToken: string; user: ApiUser };
+      currentAccessToken = data.accessToken;
+      onTokenRefreshed?.(data.accessToken, data.user);
+      return data.accessToken;
+    } catch {
+      return null;
+    } finally {
+      refreshInFlight = null;
+    }
+  })();
+
+  return refreshInFlight;
+}
+
 async function request<T>(
   path: string,
   options: RequestInit = {},
+  allowRetry = true,
 ): Promise<T> {
   const isFormData = options.body instanceof FormData;
 
@@ -40,6 +86,20 @@ async function request<T>(
       ...options.headers,
     },
   });
+
+  // Automatically refresh once on 401 for non-auth endpoints
+  if (
+    res.status === 401 &&
+    allowRetry &&
+    !path.startsWith("/auth/login") &&
+    !path.startsWith("/auth/refresh") &&
+    !path.startsWith("/auth/register")
+  ) {
+    const newToken = await tryRefreshAccessToken();
+    if (newToken) {
+      return request<T>(path, options, false);
+    }
+  }
 
   const data = await res.json().catch(() => ({}));
 
@@ -65,19 +125,58 @@ export function loginRequest(body: { email: string; password: string }) {
 }
 
 export function refreshRequest() {
-  return request<{ message: string; accessToken: string; user: ApiUser }>("/auth/refresh", {
-    method: "POST",
-  });
+  return request<{ message: string; accessToken: string; user: ApiUser }>(
+    "/auth/refresh",
+    { method: "POST" },
+    false,
+  );
 }
 
 export function logoutRequest() {
-  return request<{ message: string }>("/auth/logout", { method: "POST" });
+  return request<{ message: string }>("/auth/logout", { method: "POST" }, false);
 }
 
 export function verifyEmailRequest(token: string) {
   return request<{ message: string }>(`/auth/verify-email?token=${encodeURIComponent(token)}`, {
     method: "GET",
   });
+}
+
+export function resendVerificationRequest(email: string) {
+  return request<{ message: string }>("/auth/resend-verification", {
+    method: "POST",
+    body: JSON.stringify({ email }),
+  });
+}
+
+export function forgotPasswordRequest(email: string) {
+  return request<{ message: string }>("/auth/forgot-password", {
+    method: "POST",
+    body: JSON.stringify({ email }),
+  });
+}
+
+export function resetPasswordRequest(body: { token: string; password: string }) {
+  return request<{ message: string }>("/auth/reset-password", {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
+export function updateProfileRequest(body: {
+  name?: string;
+  examSession?: string;
+  subjects?: string[];
+  onboardingCompleted?: boolean;
+}) {
+  return request<{ message: string; user: ApiUser }>("/me", {
+    method: "PATCH",
+    body: JSON.stringify(body),
+  });
+}
+
+export function deleteAccountRequest() {
+  return request<{ message: string }>("/me", { method: "DELETE" });
 }
 
 export interface ApiQuestion {
@@ -89,10 +188,28 @@ export interface ApiQuestion {
   variant: number;
   question_number: number;
   content: { url: string; publicId: string };
+  marking_scheme?: { url: string; publicId: string };
   text: string;
   topic: string;
   state: string;
   marks: number;
+}
+
+export interface PublicCatalogTopic {
+  slug: string;
+  count: number;
+  minYear: number | null;
+  maxYear: number | null;
+}
+
+export interface PublicCatalogResponse {
+  totalQuestions: number;
+  topics: PublicCatalogTopic[];
+  sampleQuestion: ApiQuestion | null;
+}
+
+export function getPublicCatalogRequest() {
+  return request<PublicCatalogResponse>("/questions/catalog", { method: "GET" }, false);
 }
 
 export interface GetQuestionsParams {
@@ -102,9 +219,10 @@ export interface GetQuestionsParams {
   from?: number;
   to?: number;
   unseen?: boolean;
+  state?: "cropped" | "tagged" | "reviewed";
 }
 
-export function getQuestionsRequest(params: GetQuestionsParams) {
+function buildQuestionQuery(params: GetQuestionsParams): string {
   const qs = new URLSearchParams();
   params.topics?.forEach((t) => qs.append("topics", t));
   params.sessions?.forEach((s) => qs.append("sessions", s));
@@ -112,8 +230,27 @@ export function getQuestionsRequest(params: GetQuestionsParams) {
   if (params.from !== undefined) qs.set("from", String(params.from));
   if (params.to !== undefined) qs.set("to", String(params.to));
   if (params.unseen !== undefined) qs.set("unseen", String(params.unseen));
+  if (params.state !== undefined) qs.set("state", params.state);
+  return qs.toString();
+}
 
-  return request<{ message: string; questions: ApiQuestion[] }>(`/questions?${qs.toString()}`, {
+export function getQuestionsRequest(params: GetQuestionsParams) {
+  return request<{ message: string; questions: ApiQuestion[] }>(
+    `/questions?${buildQuestionQuery(params)}`,
+    { method: "GET" },
+  );
+}
+
+export function getAdminQuestionsRequest(params: GetQuestionsParams = {}) {
+  const qs = buildQuestionQuery(params);
+  return request<{ message: string; questions: ApiQuestion[] }>(
+    `/admin/questions${qs ? `?${qs}` : ""}`,
+    { method: "GET" },
+  );
+}
+
+export function getAdminQuestionByIdRequest(id: string) {
+  return request<{ message: string; question: ApiQuestion }>(`/admin/questions/${id}`, {
     method: "GET",
   });
 }
@@ -187,7 +324,7 @@ export interface ApiHistoryEntry {
     question_number: number;
     topic: string;
     marks: number;
-  };
+  } | null;
   marksScored: number;
   timeTaken: number;
   createdAt: string;

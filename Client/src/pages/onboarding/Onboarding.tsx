@@ -1,13 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AuthLayout } from "../../components/AuthLayout";
-
-const SUBJECTS = [
-  { name: "Mathematics 9709", detail: "1,284 questions, papers 1, 3, 4, 5", count: 1284 },
-  { name: "Physics 9702", detail: "967 questions, papers 1, 2, 4", count: 967 },
-  { name: "Chemistry 9701", detail: "612 questions, papers 2, 4", count: 612 },
-  { name: "Further Maths 9231", detail: "238 questions, papers 1, 2", count: 238 },
-];
+import { useAuth } from "../../context/AuthContext";
+import { getPublicCatalogRequest } from "../../lib/api";
 
 const SESSIONS = [
   { name: "May/June 2026", detail: "The main session. Most students sit this one." },
@@ -20,18 +15,61 @@ type Step = "subjects" | "session" | "done";
 
 export function Onboarding() {
   const navigate = useNavigate();
+  const { user, updateProfile } = useAuth();
   const [step, setStep] = useState<Step>("subjects");
-  const [subjects, setSubjects] = useState<string[]>(["Mathematics 9709"]);
-  const [session, setSession] = useState<string | null>(null);
+  const [subjects, setSubjects] = useState<string[]>(user?.subjects?.length ? user.subjects : ["9709"]);
+  const [session, setSession] = useState<string | null>(user?.examSession ?? null);
+  const [mathCount, setMathCount] = useState<number | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
 
-  function toggleSubject(name: string) {
-    setSubjects((prev) => (prev.includes(name) ? prev.filter((s) => s !== name) : [...prev, name]));
+  useEffect(() => {
+    getPublicCatalogRequest()
+      .then((data) => setMathCount(data.totalQuestions))
+      .catch(() => setMathCount(0));
+  }, []);
+
+  const subjectList = [
+    {
+      code: "9709",
+      name: "Mathematics 9709",
+      detail:
+        mathCount === null
+          ? "Loading live count…"
+          : `${mathCount.toLocaleString("en-GB")} reviewed questions, Paper 1`,
+      count: mathCount ?? 0,
+      available: true,
+    },
+    { code: "9702", name: "Physics 9702", detail: "In review — coming soon", count: 0, available: false },
+    { code: "9701", name: "Chemistry 9701", detail: "In review — coming soon", count: 0, available: false },
+  ];
+
+  function toggleSubject(code: string) {
+    setSubjects((prev) => (prev.includes(code) ? prev.filter((s) => s !== code) : [...prev, code]));
   }
 
   const totalQuestions = subjects.reduce(
-    (sum, name) => sum + (SUBJECTS.find((s) => s.name === name)?.count ?? 0),
+    (sum, code) => sum + (subjectList.find((s) => s.code === code)?.count ?? 0),
     0,
   );
+
+  async function handleSavePreferences() {
+    if (!session || saving) return;
+    setSaving(true);
+    setError("");
+    try {
+      await updateProfile({
+        subjects,
+        examSession: session,
+        onboardingCompleted: true,
+      });
+      setStep("done");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save preferences");
+    } finally {
+      setSaving(false);
+    }
+  }
 
   if (step === "subjects") {
     return (
@@ -44,12 +82,14 @@ export function Onboarding() {
         asideBlurb="Your subjects decide which question bank we draw from, and nothing else. No email about any of it."
       >
         <div className="grid max-w-[620px] grid-cols-2 gap-[10px] max-[940px]:grid-cols-1">
-          {SUBJECTS.map((s) => {
-            const on = subjects.includes(s.name);
+          {subjectList.map((s) => {
+            const on = subjects.includes(s.code);
             return (
               <label
-                key={s.name}
-                className="flex cursor-pointer items-start gap-3 rounded-[10px] border px-4 py-[15px] transition-colors hover:border-graphite"
+                key={s.code}
+                className={`flex items-start gap-3 rounded-[10px] border px-4 py-[15px] transition-colors ${
+                  s.available ? "cursor-pointer hover:border-graphite" : "cursor-not-allowed opacity-55"
+                }`}
                 style={{
                   borderColor: on ? "var(--color-cobalt)" : "var(--color-line)",
                   background: on ? "var(--color-tint)" : "var(--color-surface)",
@@ -58,8 +98,9 @@ export function Onboarding() {
                 <input
                   type="checkbox"
                   checked={on}
-                  onChange={() => toggleSubject(s.name)}
-                  className="mt-0.5 h-[17px] w-[17px] cursor-pointer accent-cobalt"
+                  disabled={!s.available}
+                  onChange={() => toggleSubject(s.code)}
+                  className="mt-0.5 h-[17px] w-[17px] cursor-pointer accent-cobalt disabled:cursor-not-allowed"
                 />
                 <span className="min-w-0">
                   <span className="block text-base font-semibold">{s.name}</span>
@@ -73,7 +114,7 @@ export function Onboarding() {
           {subjects.length
             ? `${subjects.length} ${subjects.length === 1 ? "subject" : "subjects"} selected, ${totalQuestions.toLocaleString(
                 "en-GB",
-              )} questions to draw from.`
+              )} reviewed questions available.`
             : "Pick at least one subject to carry on."}
         </p>
         <button
@@ -100,7 +141,7 @@ export function Onboarding() {
         subheading="This sets your pace. Nothing here is locked in — you can move it in settings."
         footNote="You can change your subjects and exam session at any time in settings."
         asideHeading="Why we ask"
-        asideBlurb="Your session sets the pace. A May/June candidate gets pushed harder on weak topics in April than in September."
+        asideBlurb="Your session sets the pace. A May/June candidate gets pushed harder on weak topics closer to exam season."
       >
         <div className="grid max-w-[620px] grid-cols-2 gap-[10px] max-[600px]:grid-cols-1">
           {SESSIONS.map((s) => {
@@ -122,25 +163,26 @@ export function Onboarding() {
             );
           })}
         </div>
+        {error && <p className="mt-3 text-sm text-ember">{error}</p>}
         <p className="mb-[26px] mt-4 text-sm text-graphite">
           {session
             ? session === "Not sure yet"
               ? "We will spread practice across every topic until you set a session."
-              : `About ${session.startsWith("May") ? "34" : session.startsWith("Oct") ? "58" : "24"} weeks of revision time.`
+              : `Targeting ${session}. You can adjust this anytime in settings.`
             : "Pick a session to carry on."}
         </p>
         <div className="flex flex-wrap gap-[10px]">
           <button
             type="button"
-            disabled={!session}
-            onClick={() => setStep("done")}
+            disabled={!session || saving}
+            onClick={handleSavePreferences}
             className="cursor-pointer rounded-lg border-none px-7 py-4 font-body text-[17px] font-semibold text-cobalt-ink transition-colors duration-150 active:translate-y-px disabled:cursor-not-allowed"
             style={{
-              background: session ? "var(--color-cobalt)" : "var(--color-graphite)",
-              opacity: session ? 1 : 0.45,
+              background: session && !saving ? "var(--color-cobalt)" : "var(--color-graphite)",
+              opacity: session && !saving ? 1 : 0.45,
             }}
           >
-            Start my first drill
+            {saving ? "Saving…" : "Save and continue"}
           </button>
           <button
             type="button"
@@ -154,20 +196,30 @@ export function Onboarding() {
     );
   }
 
+  const drillSize = Math.min(8, totalQuestions);
+
   return (
     <AuthLayout
       heading="That is everything."
       subheading="Your first drill is built from the topics you have not attempted yet."
       footNote="You can change any of this later from settings."
       asideHeading="What we set up"
-      asideBlurb="You can change any of this later from settings."
+      asideBlurb="Saved to your account. You can change any of this later from settings."
     >
       <div className="max-w-[520px] border-t-2 border-ink pt-4">
         {[
-          { label: "Subjects", value: subjects.join(", ") || "None" },
+          {
+            label: "Subjects",
+            value: subjects
+              .map((code) => subjectList.find((s) => s.code === code)?.name ?? code)
+              .join(", "),
+          },
           { label: "Exam session", value: session || "Not set" },
           { label: "Questions available to you", value: totalQuestions.toLocaleString("en-GB") },
-          { label: "First drill", value: "8 questions, about 35 minutes" },
+          {
+            label: "First drill",
+            value: drillSize > 0 ? `Up to ${drillSize} questions` : "Add reviewed questions to begin",
+          },
         ].map((row) => (
           <div
             key={row.label}

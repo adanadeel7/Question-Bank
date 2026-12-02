@@ -1,7 +1,12 @@
-import mongoose from "mongoose";
 import { User } from "../models/User.models.js";
 import { Request, Response } from "express";
-import { registerSchema, loginSchema, forgotPasswordSchema, resetPasswordSchema } from "./auth.schema.js";
+import {
+  registerSchema,
+  loginSchema,
+  forgotPasswordSchema,
+  resendVerificationSchema,
+  resetPasswordSchema,
+} from "./auth.schema.js";
 import jwt from "jsonwebtoken";
 import crypto from "crypto";
 import { checkPassword, hashPassword } from "../libs/hash.js";
@@ -12,10 +17,79 @@ import {
   verifyRefreshToken,
 } from "../libs/token.js";
 
-const jwt_Secret = process.env.JWT_ACCESS_SECRET;
+function getJwtAccessSecret(): string {
+  const secret = process.env.JWT_ACCESS_SECRET;
+  if (!secret) {
+    throw new Error("JWT_ACCESS_SECRET is not defined in environment variables");
+  }
+  return secret;
+}
 
-function getAppURL() {
-  return process.env.APP_URL;
+function getAppURL(): string {
+  return process.env.APP_URL || "http://localhost:5173";
+}
+
+function hashToken(token: string): string {
+  return crypto.createHash("sha256").update(token).digest("hex");
+}
+
+function getRefreshCookieOptions() {
+  const isProd = process.env.NODE_ENV === "production";
+  return {
+    httpOnly: true,
+    secure: isProd,
+    sameSite: "lax" as const,
+    path: "/",
+  };
+}
+
+function formatUser(user: {
+  id: string;
+  name: string;
+  email: string;
+  isEmailVerified: boolean;
+  twoFactorEnabled: boolean;
+  role: "student" | "admin";
+  examSession?: string;
+  subjects?: string[];
+  onboardingCompleted?: boolean;
+}) {
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    isEmailVerified: user.isEmailVerified,
+    twoFactorEnabled: user.twoFactorEnabled,
+    role: user.role,
+    examSession: user.examSession ?? "May/June 2026",
+    subjects: user.subjects ?? ["9709"],
+    onboardingCompleted: Boolean(user.onboardingCompleted),
+  };
+}
+
+function createVerifyUrl(userId: string): string {
+  const verifyToken = jwt.sign(
+    {
+      sub: userId,
+      purpose: "email-verify",
+    },
+    getJwtAccessSecret(),
+    {
+      expiresIn: "1d",
+      algorithm: "HS256",
+    },
+  );
+  return `${getAppURL()}/auth/verify-email?token=${encodeURIComponent(verifyToken)}`;
+}
+
+async function sendVerificationEmail(email: string, userId: string): Promise<void> {
+  const verifyUrl = createVerifyUrl(userId);
+  await sendEmail(
+    email,
+    "Verify your email",
+    `<p>Please verify your email by clicking this link:</p>
+     <p><a href="${verifyUrl}">${verifyUrl}</a></p>`,
+  );
 }
 
 async function registerHandler(req: Request, res: Response) {
@@ -30,90 +104,101 @@ async function registerHandler(req: Request, res: Response) {
     }
 
     const { name, email, password } = result.data;
+    const normalizedEmail = email.toLowerCase().trim();
 
-    const normalizedEmail = String(email).toLowerCase().trim();
+    const existingUser = await User.findOne({ email: normalizedEmail });
 
-    const existinguser = await User.findOne({ email: normalizedEmail });
-
-    if (existinguser) {
+    if (existingUser) {
       return res.status(400).json({
-        message: " User Already exists",
+        message: "User already exists",
       });
     }
 
-    const passwordhash = await hashPassword(password);
+    const passwordHash = await hashPassword(password);
     const newlyCreatedUser = await User.create({
-      name: name,
+      name,
       email: normalizedEmail,
-      password: passwordhash,
+      password: passwordHash,
       isEmailVerified: false,
       twoFactorEnabled: false,
     });
 
-    if (!jwt_Secret) {
-      throw Error("Jwt_Secret not defined in environment variables");
+    try {
+      await sendVerificationEmail(newlyCreatedUser.email, newlyCreatedUser.id);
+    } catch (emailError) {
+      console.error("Failed to send verification email:", emailError);
+      return res.status(201).json({
+        message: "Account created, but verification email could not be sent. Please request a new link.",
+        user: {
+          id: newlyCreatedUser.id,
+          name: newlyCreatedUser.name,
+          email: newlyCreatedUser.email,
+          isEmailVerified: newlyCreatedUser.isEmailVerified,
+        },
+      });
     }
 
-    const verifyToken = jwt.sign(
-      {
-        sub: newlyCreatedUser.id,
-        purpose: "email-verify",
-      },
-      jwt_Secret,
-      {
-        expiresIn: "1d",
-        algorithm: "HS256",
-      },
-    );
-
-    const verifyUrl = `${getAppURL()}/auth/verify-email?token=${verifyToken}`;
-
-    await sendEmail(
-      newlyCreatedUser.email,
-      "Verify your email",
-      `
-            <p> please verify your email by clicking this link :</p>
-            <p> 
-                <a href=${verifyUrl}> 
-                ${verifyUrl} 
-                </a>
-            </p>
-
-        
-         `,
-    );
-
     return res.status(201).json({
-      message: "user Registered",
+      message: "User registered",
       user: {
         id: newlyCreatedUser.id,
+        name: newlyCreatedUser.name,
         email: newlyCreatedUser.email,
         isEmailVerified: newlyCreatedUser.isEmailVerified,
       },
     });
   } catch (error) {
+    console.error("Register error:", error);
     return res.status(500).json({
       message: "Internal Error",
     });
   }
 }
 
+async function resendVerificationHandler(req: Request, res: Response) {
+  const result = resendVerificationSchema.safeParse(req.body);
+
+  if (!result.success) {
+    return res.status(400).json({
+      message: "Invalid data",
+      errors: result.error.flatten(),
+    });
+  }
+
+  const normalizedEmail = result.data.email.toLowerCase().trim();
+  const genericMessage =
+    "If an unverified account with this email exists, a verification link has been sent.";
+
+  try {
+    const user = await User.findOne({ email: normalizedEmail });
+
+    if (user && !user.isEmailVerified) {
+      await sendVerificationEmail(user.email, user.id);
+    }
+
+    return res.status(200).json({ message: genericMessage });
+  } catch (error) {
+    console.error("Resend verification error:", error);
+    return res.status(500).json({ message: "Internal Error" });
+  }
+}
+
 async function verifyEmailHandler(req: Request, res: Response) {
-  const token = req.query.token as string | undefined;
+  const token = typeof req.query.token === "string" ? req.query.token : undefined;
 
   if (!token) {
-    return res.status(400).json({ message: " Verification token is missing" });
+    return res.status(400).json({ message: "Verification token is missing" });
   }
 
   try {
-    if (!jwt_Secret) {
-      throw Error("jwt Secret not in envoriment variables");
+    let payload: { sub: string; purpose?: string };
+    try {
+      payload = jwt.verify(token, getJwtAccessSecret(), {
+        algorithms: ["HS256"],
+      }) as { sub: string; purpose?: string };
+    } catch {
+      return res.status(400).json({ message: "Invalid or expired verification token" });
     }
-
-    const payload = jwt.verify(token, jwt_Secret, { algorithms: ["HS256"] }) as {
-      sub: string;
-      purpose?: string;
-    };
 
     if (payload.purpose !== "email-verify") {
       return res.status(400).json({ message: "Invalid verification token" });
@@ -122,7 +207,7 @@ async function verifyEmailHandler(req: Request, res: Response) {
     const user = await User.findById(payload.sub);
 
     if (!user) {
-      return res.status(400).json({ message: `User not Found` });
+      return res.status(400).json({ message: "User not found" });
     }
 
     if (user.isEmailVerified) {
@@ -130,11 +215,11 @@ async function verifyEmailHandler(req: Request, res: Response) {
     }
 
     user.isEmailVerified = true;
-
     await user.save();
 
-    return res.json({ message: "Email is now verified, Please Login" });
+    return res.json({ message: "Email is now verified, please log in" });
   } catch (error) {
+    console.error("Verify email error:", error);
     return res.status(500).json({
       message: "Internal Error",
     });
@@ -153,18 +238,11 @@ async function loginHandler(req: Request, res: Response) {
     }
 
     const { email, password } = result.data;
-
     const normalizedEmail = email.toLowerCase().trim();
 
     const user = await User.findOne({ email: normalizedEmail });
 
-    if (!user) {
-      return res.status(400).json({
-        message: "Invalid email or password",
-      });
-    }
-
-    if (!user.password) {
+    if (!user || !user.password) {
       return res.status(400).json({
         message: "Invalid email or password",
       });
@@ -180,34 +258,28 @@ async function loginHandler(req: Request, res: Response) {
 
     if (!user.isEmailVerified) {
       return res.status(403).json({
-        message: "Please Verify Email",
+        message: "Please verify your email before logging in",
       });
     }
 
     const accessToken = createAccessToken(user.id, Number(user.tokenVersion), user.role);
-
     const refreshToken = createRefreshToken(user.id, Number(user.tokenVersion), user.role);
 
-    const isProd = process.env.NODE_ENV === "production";
+    user.refreshTokenHash = hashToken(refreshToken);
+    await user.save();
+
     res.cookie("refreshToken", refreshToken, {
-      httpOnly: true,
-      secure: isProd,
-      sameSite: "lax",
+      ...getRefreshCookieOptions(),
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
 
     return res.status(200).json({
-      message: "Login Success",
+      message: "Login success",
       accessToken,
-      user: {
-        id: user.id,
-        email: user.email,
-        isEmailVerified: user.isEmailVerified,
-        twoFactorEnabled: user.twoFactorEnabled,
-        role: user.role,
-      },
+      user: formatUser(user),
     });
   } catch (error) {
+    console.error("Login error:", error);
     return res.status(500).json({
       message: "Internal Error",
     });
@@ -219,10 +291,15 @@ async function refreshHandler(req: Request, res: Response) {
     const token = req.cookies?.refreshToken as string | undefined;
 
     if (!token) {
-      return res.status(401).json({ message: `Refresh Token Missing` });
+      return res.status(401).json({ message: "Refresh token missing" });
     }
 
-    const payload = verifyRefreshToken(token);
+    let payload: { sub: string; tokenVersion: number; role: "student" | "admin" };
+    try {
+      payload = verifyRefreshToken(token);
+    } catch {
+      return res.status(401).json({ message: "Invalid or expired refresh token" });
+    }
 
     const user = await User.findById(payload.sub);
 
@@ -234,40 +311,35 @@ async function refreshHandler(req: Request, res: Response) {
       return res.status(401).json({ message: "Refresh token invalidated" });
     }
 
-    const newAccessToken = createAccessToken(
-      user.id,
-      Number(user.tokenVersion),
-      user.role,
-    );
+    // Refresh token rotation & reuse detection
+    const presentedHash = hashToken(token);
+    if (user.refreshTokenHash && user.refreshTokenHash !== presentedHash) {
+      // Possible token theft/reuse: revoke all sessions for this user
+      user.tokenVersion = Number(user.tokenVersion) + 1;
+      user.refreshTokenHash = undefined;
+      await user.save();
+      res.clearCookie("refreshToken", getRefreshCookieOptions());
+      return res.status(401).json({ message: "Refresh token reuse detected. Please log in again." });
+    }
 
-    const newRefreshToken = createRefreshToken(
-      user.id,
-      Number(user.tokenVersion),
-      user.role,
-    );
+    const newAccessToken = createAccessToken(user.id, Number(user.tokenVersion), user.role);
+    const newRefreshToken = createRefreshToken(user.id, Number(user.tokenVersion), user.role);
 
-    const isProd = process.env.NODE_ENV === "production";
+    user.refreshTokenHash = hashToken(newRefreshToken);
+    await user.save();
 
     res.cookie("refreshToken", newRefreshToken, {
-      httpOnly: true,
-      secure: isProd,
-      sameSite: "lax",
+      ...getRefreshCookieOptions(),
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
 
     return res.status(200).json({
-      message: "Login Success",
+      message: "Token refreshed",
       accessToken: newAccessToken,
-      user: {
-        id: user.id,
-        email: user.email,
-        isEmailVerified: user.isEmailVerified,
-        twoFactorEnabled: user.twoFactorEnabled,
-        role: user.role,
-      },
+      user: formatUser(user),
     });
   } catch (error) {
-    console.log(error);
+    console.error("Refresh error:", error);
     return res.status(500).json({
       message: "Internal Error",
     });
@@ -280,16 +352,19 @@ async function logoutHandler(req: Request, res: Response) {
   if (token) {
     try {
       const payload = verifyRefreshToken(token);
-      await User.findByIdAndUpdate(payload.sub, { $inc: { tokenVersion: 1 } });
-    } catch (error) {
+      await User.findByIdAndUpdate(payload.sub, {
+        $inc: { tokenVersion: 1 },
+        $unset: { refreshTokenHash: 1 },
+      });
+    } catch {
       // token already invalid/expired — nothing to invalidate server-side
     }
   }
 
-  res.clearCookie("refreshToken", { path: "/" });
+  res.clearCookie("refreshToken", getRefreshCookieOptions());
 
   return res.status(200).json({
-    message: "User logout",
+    message: "User logged out",
   });
 }
 
@@ -303,48 +378,36 @@ async function forgotPasswordhandler(req: Request, res: Response) {
     });
   }
 
-  const { email } = result.data;
-
-  const normalizedEmail = email.toLowerCase().trim();
+  const normalizedEmail = result.data.email.toLowerCase().trim();
+  const genericMessage =
+    "If an account with this email exists, we will send you a reset link.";
 
   try {
     const user = await User.findOne({ email: normalizedEmail });
 
     if (!user) {
-      return res.json({
-        message:
-          " iF an account with this email exists, we will send you an email",
-      });
+      return res.json({ message: genericMessage });
     }
 
     const rawToken = crypto.randomBytes(32).toString("hex");
-
-    const tokenHash = crypto.createHash("sha256").update(rawToken).digest("hex");
+    const tokenHash = hashToken(rawToken);
     user.resetPassword = tokenHash;
     user.resetPasswordExpires = new Date(Date.now() + 15 * 60 * 1000);
 
     await user.save();
 
-    const resetUrl = `${getAppURL()}/auth/reset-password?token=${rawToken}`;
+    const resetUrl = `${getAppURL()}/auth/reset-password?token=${encodeURIComponent(rawToken)}`;
 
     await sendEmail(
       user.email,
       "Reset Your Password",
-      `<p>You Requested password reset. Click on the below link to reset the password</p>
-            <p> 
-                <a href= "${resetUrl}">
-                ${resetUrl}
-                </a>
-            </p>
-            `,
+      `<p>You requested a password reset. Click the link below to reset your password:</p>
+       <p><a href="${resetUrl}">${resetUrl}</a></p>`,
     );
 
-    return res.json({
-      message:
-        "If an account with this email exists we will send you a reset link",
-    });
+    return res.json({ message: genericMessage });
   } catch (error) {
-    console.log(error);
+    console.error("Forgot password error:", error);
     return res.status(500).json({
       message: "Internal Error",
     });
@@ -352,67 +415,65 @@ async function forgotPasswordhandler(req: Request, res: Response) {
 }
 
 async function resetPasswordHandler(req: Request, res: Response) {
-  const result = resetPasswordSchema.safeParse(req.body)
+  const result = resetPasswordSchema.safeParse(req.body);
 
   if (!result.success) {
     return res.status(400).json({
       message: "Invalid data",
       errors: result.error.flatten(),
-    })
+    });
   }
 
-  const { token, password } = result.data
+  const { token, password } = result.data;
 
-     try {
-        const tokenHash = crypto.createHash('sha256').update(token).digest('hex')
+  try {
+    const tokenHash = hashToken(token);
 
-        const user = await User.findOne({
-            resetPassword : tokenHash,
-        resetPasswordExpires : {$gt : new Date()}})
+    const user = await User.findOne({
+      resetPassword: tokenHash,
+      resetPasswordExpires: { $gt: new Date() },
+    });
 
-        if (!user) { 
-            return res.status(400).json({message: 'Invalid or expired Token'})
-        }
-
-        const newPasswordhash = await hashPassword(password)
-        user.password = newPasswordhash; 
-        user.set('resetPassword', undefined);
-        user.set('resetPasswordExpires', undefined);
-
-        user.tokenVersion = Number(user.tokenVersion) + 1; 
-
-        await user.save()
-        return res.json({
-            message : 'Password reset successfully'
-        })
-
-    } catch (err) { 
-        console.log(err)
-         return res.status(500).json({
-            message : "Internal Error"
-        })
+    if (!user) {
+      return res.status(400).json({ message: "Invalid or expired token" });
     }
+
+    user.password = await hashPassword(password);
+    user.set("resetPassword", undefined);
+    user.set("resetPasswordExpires", undefined);
+    user.set("refreshTokenHash", undefined);
+    user.tokenVersion = Number(user.tokenVersion) + 1;
+
+    await user.save();
+    return res.json({
+      message: "Password reset successfully",
+    });
+  } catch (err) {
+    console.error("Reset password error:", err);
+    return res.status(500).json({
+      message: "Internal Error",
+    });
+  }
 }
 
 async function meHandler(req: Request, res: Response) {
   const user = req.user!;
 
   return res.status(200).json({
-    user: {
-      id: user.id,
-      email: user.email,
-      isEmailVerified: user.isEmailVerified,
-      twoFactorEnabled: user.twoFactorEnabled,
-      role: user.role,
-    },
+    user: formatUser(user),
   });
 }
 
-async function googleAuthCallback(req:Request, res:Response) { 
-  let frontend = process.env.FRONTEND_URL
-
-
-  
-}
-
-export { verifyEmailHandler,loginHandler,refreshHandler,logoutHandler,registerHandler,forgotPasswordhandler,resetPasswordHandler,meHandler };
+export {
+  verifyEmailHandler,
+  resendVerificationHandler,
+  loginHandler,
+  refreshHandler,
+  logoutHandler,
+  registerHandler,
+  forgotPasswordhandler,
+  resetPasswordHandler,
+  meHandler,
+  getRefreshCookieOptions,
+  formatUser,
+};

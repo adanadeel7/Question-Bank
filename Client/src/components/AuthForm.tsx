@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { forgotPasswordRequest, resendVerificationRequest } from "../lib/api";
 
 interface AuthFormProps {
   mode: "login" | "signup";
@@ -11,7 +12,10 @@ export function AuthForm({ mode, onSubmit }: AuthFormProps) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [showReset, setShowReset] = useState(false);
+  const [resetBusy, setResetBusy] = useState(false);
 
   const filled = email.includes("@") && password.length > 0 && (isLogin || name.trim().length >= 3);
 
@@ -26,6 +30,7 @@ export function AuthForm({ mode, onSubmit }: AuthFormProps) {
 
     setSubmitting(true);
     setError("");
+    setNotice("");
     try {
       await onSubmit({ name, email, password });
     } catch (err) {
@@ -35,12 +40,50 @@ export function AuthForm({ mode, onSubmit }: AuthFormProps) {
     }
   }
 
+  async function handleForgotPassword() {
+    if (!email.includes("@")) {
+      setError("Enter your email address first so we know where to send the reset link.");
+      return;
+    }
+    setResetBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const res = await forgotPasswordRequest(email);
+      setNotice(res.message);
+      setShowReset(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not send reset link");
+    } finally {
+      setResetBusy(false);
+    }
+  }
+
+  async function handleResendVerification() {
+    if (!email.includes("@")) {
+      setError("Enter your email address first to resend verification.");
+      return;
+    }
+    setResetBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const res = await resendVerificationRequest(email);
+      setNotice(res.message);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not resend verification email");
+    } finally {
+      setResetBusy(false);
+    }
+  }
+
   return (
     <div className="max-w-[420px]">
       <button
         type="button"
-        className="flex w-full cursor-pointer items-center justify-center gap-[11px] rounded-lg border border-line bg-surface px-[18px] py-[14px] font-body text-base font-semibold text-ink transition-colors duration-100 hover:border-graphite hover:bg-paper focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt"
-        onClick={() => {}}
+        disabled
+        title="Google sign-in is coming soon"
+        className="flex w-full cursor-not-allowed items-center justify-center gap-[11px] rounded-lg border border-line bg-surface px-[18px] py-[14px] font-body text-base font-semibold text-ink opacity-50"
       >
         <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true">
           <path fill="#4285F4" d="M22.5 12.2c0-.8-.1-1.4-.2-2H12v3.9h6c-.1 1-.8 2.5-2.2 3.5l3.4 2.6c2-1.9 3.3-4.6 3.3-8Z" />
@@ -48,7 +91,7 @@ export function AuthForm({ mode, onSubmit }: AuthFormProps) {
           <path fill="#FBBC05" d="M6 14.5a6.5 6.5 0 0 1 0-4.2L2.5 7.6a10.9 10.9 0 0 0 0 9.6L6 14.5Z" />
           <path fill="#EA4335" d="M12 5.5c1.6 0 3 .6 4.1 1.6l3-3A10.6 10.6 0 0 0 12 1a10.9 10.9 0 0 0-9.5 5.6L6 9.3A6.3 6.3 0 0 1 12 5.5Z" />
         </svg>
-        Continue with Google
+        Continue with Google (coming soon)
       </button>
 
       <div className="my-[22px] flex items-center gap-[14px]">
@@ -98,13 +141,47 @@ export function AuthForm({ mode, onSubmit }: AuthFormProps) {
           />
         </label>
 
-        {error && <p className="mb-2 text-sm leading-[1.5] text-ember">{error}</p>}
+        {error && (
+          <div className="mb-2 text-sm leading-[1.5] text-ember">
+            <p>{error}</p>
+            {isLogin && error.toLowerCase().includes("verify") && (
+              <button
+                type="button"
+                disabled={resetBusy}
+                onClick={handleResendVerification}
+                className="mt-1 cursor-pointer border-none bg-transparent p-0 font-body text-sm font-semibold text-cobalt hover:underline"
+              >
+                {resetBusy ? "Sending…" : "Resend verification email"}
+              </button>
+            )}
+          </div>
+        )}
+        {notice && <p className="mb-2 text-sm leading-[1.5] text-cobalt">{notice}</p>}
 
         {isLogin ? (
-          <div className="mb-5 flex justify-start">
-            <a href="#reset" className="text-sm font-medium text-cobalt hover:text-cobalt-press hover:underline">
+          <div className="mb-5 flex flex-col items-start gap-2">
+            <button
+              type="button"
+              onClick={() => setShowReset((v) => !v)}
+              className="cursor-pointer border-none bg-transparent p-0 font-body text-sm font-medium text-cobalt hover:text-cobalt-press hover:underline"
+            >
               Forgot your password?
-            </a>
+            </button>
+            {showReset && (
+              <div className="w-full rounded-lg border border-line bg-tint p-3 text-sm">
+                <p className="mb-2 text-graphite">
+                  We'll email a 15-minute reset link to <strong>{email || "your email above"}</strong>.
+                </p>
+                <button
+                  type="button"
+                  disabled={resetBusy}
+                  onClick={handleForgotPassword}
+                  className="cursor-pointer rounded-md border-none bg-ink px-3.5 py-2 font-body text-xs font-semibold text-paper disabled:opacity-50"
+                >
+                  {resetBusy ? "Sending…" : "Send reset link"}
+                </button>
+              </div>
+            )}
           </div>
         ) : (
           <p className="mb-5 text-[13px] leading-[1.55] text-graphite">

@@ -1,19 +1,30 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-
-const TOPICS = [
-  { name: "Quadratics", count: 34, from: 2016, to: 2024 },
-  { name: "Functions", count: 29, from: 2016, to: 2024 },
-  { name: "Coordinate geometry", count: 38, from: 2016, to: 2024 },
-  { name: "Circular measure", count: 18, from: 2016, to: 2024 },
-  { name: "Trigonometry", count: 44, from: 2016, to: 2024 },
-  { name: "Series", count: 31, from: 2016, to: 2024 },
-  { name: "Differentiation", count: 56, from: 2016, to: 2024 },
-  { name: "Integration", count: 53, from: 2016, to: 2024 },
-];
-
-const TOTAL = TOPICS.reduce((a, t) => a + t.count, 0);
+import { getPublicCatalogRequest, type PublicCatalogResponse } from "../lib/api";
+import { TOPIC_OPTIONS } from "../lib/topics";
 
 export function TopicBrowse() {
+  const [catalog, setCatalog] = useState<PublicCatalogResponse | null>(null);
+
+  useEffect(() => {
+    getPublicCatalogRequest()
+      .then((data) => setCatalog(data))
+      .catch(() => setCatalog({ totalQuestions: 0, topics: [], sampleQuestion: null }));
+  }, []);
+
+  const topics = TOPIC_OPTIONS.map((t) => {
+    const match = catalog?.topics.find((c) => c.slug === t.value);
+    return {
+      slug: t.value,
+      name: t.label,
+      count: match?.count ?? 0,
+      minYear: match?.minYear ?? null,
+      maxYear: match?.maxYear ?? null,
+    };
+  });
+
+  const total = catalog?.totalQuestions ?? 0;
+
   return (
     <div className="bg-paper font-body text-ink">
       <header className="mx-auto flex max-w-[1360px] items-center gap-4.5 px-10 py-5 max-[600px]:px-[18px]">
@@ -23,7 +34,7 @@ export function TopicBrowse() {
         </Link>
         <nav className="ml-6.5 flex gap-5.5 max-[600px]:hidden">
           <span className="text-[15px] font-semibold text-ink">Browse topics</span>
-          <a href="#coverage" className="text-[15px] font-medium text-graphite hover:text-ink hover:no-underline">Coverage</a>
+          <Link to="/#coverage" className="text-[15px] font-medium text-graphite hover:text-ink hover:no-underline">Coverage</Link>
         </nav>
         <div className="ml-auto flex items-center gap-2">
           <Link to="/login" className="rounded-lg px-3.5 py-2.5 text-[15px] font-medium text-ink hover:bg-tint hover:no-underline">Log in</Link>
@@ -39,13 +50,14 @@ export function TopicBrowse() {
               Every Mathematics 9709 topic, with how many past-paper questions are in each
             </h1>
             <p className="max-w-[52ch] text-[17px] leading-[1.6] text-graphite">
-              Cambridge A-Level Mathematics, Paper 1. Counts are questions we have cropped, tagged and matched to a
-              marking scheme. You can see all of this without an account.
+              Cambridge A-Level Mathematics, Paper 1. Counts reflect live reviewed questions cropped, tagged, and matched to a marking scheme.
             </p>
           </div>
           <div className="flex flex-col gap-3.5">
             <div>
-              <div className="font-display text-[34px] font-semibold leading-none [font-variant-numeric:tabular-nums]">{TOTAL}</div>
+              <div className="font-display text-[34px] font-semibold leading-none [font-variant-numeric:tabular-nums]">
+                {catalog === null ? "…" : total.toLocaleString("en-GB")}
+              </div>
               <div className="mt-1.5 text-sm text-graphite">Mathematics 9709 questions ready to practise</div>
             </div>
             <Link to="/signup" className="rounded-lg bg-cobalt px-[22px] py-[15px] text-base font-semibold text-cobalt-ink transition-colors hover:bg-cobalt-press hover:no-underline">
@@ -58,7 +70,9 @@ export function TopicBrowse() {
           <div className="mb-3.5 flex flex-wrap items-baseline gap-x-4.5 gap-y-2.5">
             <h2 className="font-display text-[23px] font-semibold">Paper 1 — Pure Mathematics 1</h2>
             <span className="text-[15px] text-graphite">Compulsory</span>
-            <span className="ml-auto text-[15px] text-graphite [font-variant-numeric:tabular-nums]">{TOTAL} questions</span>
+            <span className="ml-auto text-[15px] text-graphite [font-variant-numeric:tabular-nums]">
+              {catalog === null ? "…" : `${total} questions`}
+            </span>
           </div>
           <div className="border-t-2 border-ink">
             <div className="grid grid-cols-[minmax(0,1fr)_148px_86px_104px] gap-4 border-b border-line py-2.5 max-[600px]:hidden">
@@ -67,11 +81,15 @@ export function TopicBrowse() {
               <span className="text-right text-xs font-semibold text-graphite">Questions</span>
               <span />
             </div>
-            {TOPICS.map((t) => (
-              <div key={t.name} className="grid grid-cols-[minmax(0,1fr)_148px_86px_104px] items-center gap-4 border-b border-line py-3.5">
+            {topics.map((t) => (
+              <div key={t.slug} className="grid grid-cols-[minmax(0,1fr)_148px_86px_104px] items-center gap-4 border-b border-line py-3.5">
                 <Link to="/signup" className="min-w-0 text-base font-medium text-ink hover:text-cobalt">{t.name}</Link>
-                <span className="text-sm text-graphite [font-variant-numeric:tabular-nums]">{t.from} to {t.to}</span>
-                <span className="text-right font-display text-base font-semibold [font-variant-numeric:tabular-nums]">{t.count}</span>
+                <span className="text-sm text-graphite [font-variant-numeric:tabular-nums]">
+                  {t.minYear && t.maxYear ? `${t.minYear} to ${t.maxYear}` : "—"}
+                </span>
+                <span className="text-right font-display text-base font-semibold [font-variant-numeric:tabular-nums]">
+                  {catalog === null ? "…" : t.count}
+                </span>
                 <Link to="/signup" className="justify-self-end rounded-lg border border-line px-3.5 py-2 text-sm font-medium text-ink hover:border-graphite hover:no-underline">
                   Practise
                 </Link>
@@ -83,10 +101,11 @@ export function TopicBrowse() {
         <section className="border-t border-line pb-1.5 pt-[30px]">
           <div className="flex flex-wrap items-end justify-between gap-6">
             <div>
-              <h2 className="mb-2.5 max-w-[30ch] font-display text-[26px] font-semibold">Pick one of the {TOTAL} and see how you do</h2>
+              <h2 className="mb-2.5 max-w-[30ch] font-display text-[26px] font-semibold">
+                {total > 0 ? `Pick one of the ${total} and see how you do` : "Create an account to start practising"}
+              </h2>
               <p className="max-w-[50ch] text-base leading-[1.6] text-graphite">
-                Browsing is open to anyone. An account is only needed to attempt questions and keep a record of what
-                you've scored.
+                Browsing is open to anyone. An account is only needed to attempt questions and keep a record of what you've scored.
               </p>
             </div>
             <Link to="/signup" className="rounded-lg bg-cobalt px-6.5 py-4 text-[17px] font-semibold text-cobalt-ink transition-colors hover:bg-cobalt-press hover:no-underline">

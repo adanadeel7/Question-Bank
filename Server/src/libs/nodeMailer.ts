@@ -1,33 +1,47 @@
-import nodemailer from "nodemailer"
+import nodemailer, { Transporter } from "nodemailer";
 
+let cachedTransporter: Transporter | null = null;
 
-export async function sendEmail(to : string, subject : string, html : string) {
-    if (!process.env.BREVO_SMTP_HOST || 
-        !process.env.BREVO_SMTP_PORT ||
-        !process.env.BREVO_SMTP_USER || 
-        !process.env.BREVO_SMTP_KEY ) { 
-            console.log('Email envs are not avaliable')
-            return 
-        }
+function getTransporter(): Transporter | null {
+  if (
+    !process.env.BREVO_SMTP_HOST ||
+    !process.env.BREVO_SMTP_PORT ||
+    !process.env.BREVO_SMTP_USER ||
+    !process.env.BREVO_SMTP_KEY
+  ) {
+    return null;
+  }
 
-    const host = process.env.BREVO_SMTP_HOST
-    const port = Number(process.env.BREVO_SMTP_PORT)
-    const user = process.env.BREVO_SMTP_USER
-    const password = process.env.BREVO_SMTP_KEY
-    const from = process.env.EMAIL_FROM
+  if (!cachedTransporter) {
+    const port = Number(process.env.BREVO_SMTP_PORT);
+    cachedTransporter = nodemailer.createTransport({
+      host: process.env.BREVO_SMTP_HOST,
+      port,
+      secure: port === 465,
+      auth: {
+        user: process.env.BREVO_SMTP_USER,
+        pass: process.env.BREVO_SMTP_KEY,
+      },
+    });
+  }
 
+  return cachedTransporter;
+}
 
-    const transporter = nodemailer.createTransport({
-        host,
-        port,
-        secure : false, 
-        auth : { 
-            user, 
-            pass :password
-        }
-    })
+export async function sendEmail(to: string, subject: string, html: string) {
+  const transporter = getTransporter();
+  if (!transporter) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("SMTP environment variables are not configured");
+    }
+    console.warn("Email env vars are not configured; skipping email send in non-production mode.");
+    return;
+  }
 
-    await transporter.sendMail({
-        from, to,subject, html
-    })
+  await transporter.sendMail({
+    from: process.env.EMAIL_FROM,
+    to,
+    subject,
+    html,
+  });
 }

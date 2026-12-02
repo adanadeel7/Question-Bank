@@ -26,7 +26,9 @@ const protect = async (req: Request, res: Response, next: NextFunction) => {
     }
 
     const decoded = jwt.verify(token, jwtSecret, { algorithms: ["HS256"] }) as DecodedToken;
-    const user = await User.findById(decoded.sub).select("-password");
+    const user = await User.findById(decoded.sub).select(
+      "-password -twoFactorSecret -resetPassword -resetPasswordExpires -refreshTokenHash",
+    );
 
     if (!user) {
       return res.status(401).json({ message: "Not authorized, user not found" });

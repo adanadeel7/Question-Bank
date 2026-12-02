@@ -12,6 +12,10 @@ export interface UserInterface {
     resetPasswordExpires? : Date;
     role : "student" | "admin";
     googleId? : string;
+    refreshTokenHash? : string;
+    examSession? : string;
+    subjects? : string[];
+    onboardingCompleted? : boolean;
 
 }
 
@@ -74,7 +78,25 @@ const Userschema = new mongoose.Schema<UserInterface>({
         sparse : true
     },
 
+    refreshTokenHash : {
+        type : String,
+        default : undefined
+    },
 
+    examSession : {
+        type : String,
+        default : "May/June 2026"
+    },
+
+    subjects : {
+        type : [String],
+        default : ["9709"]
+    },
+
+    onboardingCompleted : {
+        type : Boolean,
+        default : false
+    },
 
 }, {timestamps : true})
 

@@ -32,6 +32,7 @@ timeTaken : {
 },{timestamps : true})
 
 HistorySchema.index({ createdAt: 1 }, { expireAfterSeconds: 259200 });
+HistorySchema.index({ user: 1, createdAt: -1 });
 
 
 export const History = mongoose.model<historyInterface>("History", HistorySchema)

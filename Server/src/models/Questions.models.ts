@@ -109,5 +109,7 @@ const questionModel = new mongoose.Schema<questionInterface>({
     timestamps : true
 })
 
+questionModel.index({ state: 1, topic: 1, year: -1 });
+questionModel.index({ state: 1, createdAt: -1 });
 
 export const Question = mongoose.model<questionInterface>("Question", questionModel)

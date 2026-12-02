@@ -1,90 +1,106 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
-
-const QUEUE = [
-  {
-    page: 14, bounds: "112, 388 to 1488, 1160", variant: "1", session: "May/June", year: "2023", qnum: "7", marks: 8,
-    topics: [{ name: "Vectors", conf: 0.97 }, { name: "3D geometry", conf: 0.71 }],
-    conf: { qnum: 0.99, marks: 0.98, year: 1, session: 1, variant: 1 },
-    schemeStatus: "attached, page 6 of the scheme",
-  },
-  {
-    page: 16, bounds: "96, 210 to 1502, 1345", variant: "1", session: "May/June", year: "2023", qnum: "8", marks: 11,
-    topics: [{ name: "Integration", conf: 0.94 }],
-    conf: { qnum: 0.97, marks: 0.62, year: 1, session: 1, variant: 1 },
-    cropFlag: "bottom edge may clip part (iii)",
-    schemeStatus: "attached, page 7 of the scheme",
-  },
-  {
-    page: 18, bounds: "110, 402 to 1480, 990", variant: "1", session: "May/June", year: "2023", qnum: "9", marks: 6,
-    topics: [{ name: "Trigonometry", conf: 0.55 }, { name: "Circular measure", conf: 0.52 }],
-    conf: { qnum: 0.98, marks: 0.95, year: 1, session: 1, variant: 1 },
-    topicWarn: "Two topics under 60% confidence. The extractor could not tell whether this is trig or circular measure — it is probably one, not both.",
-    schemeStatus: "attached, page 8 of the scheme",
-  },
-  {
-    page: 20, bounds: "104, 250 to 1494, 1210", variant: "1", session: "May/June", year: "2023", qnum: "10", marks: 9,
-    topics: [{ name: "Differentiation", conf: 0.91 }],
-    conf: { qnum: 0.99, marks: 0.97, year: 1, session: 1, variant: 1 },
-    schemeStatus: "not found — flag before approving",
-  },
-  {
-    page: 22, bounds: "118, 330 to 1476, 1105", variant: "1", session: "May/June", year: "2023", qnum: "11", marks: 12,
-    topics: [{ name: "Integration", conf: 0.89 }, { name: "Functions", conf: 0.64 }],
-    conf: { qnum: 0.99, marks: 0.99, year: 1, session: 1, variant: 1 },
-    schemeStatus: "attached, page 9 of the scheme",
-  },
-];
-
-const QUEUE_TOTAL = 300;
-
-function pct(v: number) {
-  return `${(v * 100).toFixed(0)}%`;
-}
-function confColor(v: number) {
-  return v < 0.7 ? "var(--color-ember)" : "var(--color-admin-graphite)";
-}
+import { Link, useNavigate } from "react-router-dom";
+import {
+  deleteQuestionRequest,
+  getAdminQuestionsRequest,
+  reviewQuestionRequest,
+  type ApiQuestion,
+} from "../../lib/api";
+import { topicLabel } from "../../lib/topics";
 
 export function AdminIngestionQueue() {
   const navigate = useNavigate();
+  const [queue, setQueue] = useState<ApiQuestion[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [i, setI] = useState(0);
-  const [approved, setApproved] = useState(88);
-  const [sentBack, setSentBack] = useState(13);
+  const [approved, setApproved] = useState(0);
+  const [skipped, setSkipped] = useState(0);
+  const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
   const [noteColor, setNoteColor] = useState("var(--color-admin-graphite)");
-  const [startedAt] = useState(() => Date.now() - 31 * 60000);
+  const [startedAt] = useState(() => Date.now());
 
-  const done = approved + sentBack;
-  const q = QUEUE[i % QUEUE.length];
-  const left = QUEUE_TOTAL - done;
+  useEffect(() => {
+    let cancelled = false;
+    getAdminQuestionsRequest({})
+      .then((res) => {
+        if (!cancelled) {
+          setQueue(res.questions.filter((q) => q.state !== "reviewed"));
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err instanceof Error ? err.message : "Could not load review queue");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const q = queue.length > 0 ? queue[i % queue.length] : null;
+  const totalSession = queue.length + approved;
   const mins = Math.max(1, Math.round((Date.now() - startedAt) / 60000));
-  const rate = (done / mins).toFixed(1);
-  const lowest = Math.min(q.conf.marks, q.conf.qnum, ...q.topics.map((t) => t.conf));
+  const rate = (approved / mins).toFixed(1);
 
   function move(d: number) {
-    setI((prev) => (prev + d + QUEUE.length) % QUEUE.length);
+    if (queue.length === 0) return;
+    setI((prev) => (prev + d + queue.length) % queue.length);
     setNote("");
     setNoteColor("var(--color-admin-graphite)");
   }
 
-  function act(kind: "approve" | "crop" | "tags" | "skip") {
-    const next = (i + 1) % QUEUE.length;
-    if (kind === "approve") {
-      setApproved((v) => v + 1);
-      setNote(`Approved Q${q.qnum}, live to students.`);
-      setNoteColor("var(--color-admin-ink)");
-      setI(next);
-    } else if (kind === "crop") {
-      navigate("/admin/questions/editor");
-    } else if (kind === "tags") {
-      setSentBack((v) => v + 1);
-      setNote(`Q${q.qnum} sent to re-tagging.`);
-      setNoteColor("var(--color-ember)");
-      setI(next);
-    } else {
-      setNote(`Skipped Q${q.qnum}, stays in the queue.`);
+  async function act(kind: "approve" | "edit" | "delete" | "skip") {
+    if (!q || busy) return;
+
+    if (kind === "edit") {
+      navigate(`/admin/questions/${q._id}/edit`, { state: { question: q } });
+      return;
+    }
+
+    if (kind === "skip") {
+      setSkipped((v) => v + 1);
+      setNote(`Skipped Q${q.question_number}, stays in the queue.`);
       setNoteColor("var(--color-admin-graphite)");
-      setI(next);
+      setI((prev) => (prev + 1) % queue.length);
+      return;
+    }
+
+    if (kind === "delete") {
+      const label = `${q.code} P${q.variant} · ${q.session} ${q.year} · Q${q.question_number}`;
+      if (!window.confirm(`Delete ${label} permanently?`)) return;
+      setBusy(true);
+      try {
+        await deleteQuestionRequest(q._id);
+        setQueue((prev) => prev.filter((item) => item._id !== q._id));
+        setI(0);
+        setNote(`Deleted Q${q.question_number}.`);
+        setNoteColor("var(--color-ember)");
+      } catch (err) {
+        setNote(err instanceof Error ? err.message : "Could not delete question");
+        setNoteColor("var(--color-ember)");
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+
+    // approve
+    setBusy(true);
+    try {
+      await reviewQuestionRequest(q._id);
+      setApproved((v) => v + 1);
+      setQueue((prev) => prev.filter((item) => item._id !== q._id));
+      setI(0);
+      setNote(`Approved Q${q.question_number}, now live to students.`);
+      setNoteColor("var(--color-admin-ink)");
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : "Could not approve question");
+      setNoteColor("var(--color-ember)");
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -93,134 +109,192 @@ export function AdminIngestionQueue() {
       const target = e.target as HTMLElement;
       if (target && /input|textarea|select/i.test(target.tagName)) return;
       const k = e.key.toLowerCase();
-      if (k === "a" || e.key === "Enter") { e.preventDefault(); act("approve"); }
-      else if (k === "c") { e.preventDefault(); act("crop"); }
-      else if (k === "t") { e.preventDefault(); act("tags"); }
-      else if (k === "s") { e.preventDefault(); act("skip"); }
-      else if (e.key === "ArrowRight") { e.preventDefault(); move(1); }
-      else if (e.key === "ArrowLeft") { e.preventDefault(); move(-1); }
+      if (k === "a" || e.key === "Enter") {
+        e.preventDefault();
+        void act("approve");
+      } else if (k === "e" || k === "c") {
+        e.preventDefault();
+        void act("edit");
+      } else if (k === "s") {
+        e.preventDefault();
+        void act("skip");
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        move(1);
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        move(-1);
+      }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  const fields = [
-    { label: "Subject", value: "Mathematics 9709", c: 1 },
-    { label: "Paper", value: "Paper 1", c: 1 },
-    { label: "Variant", value: q.variant, c: q.conf.variant },
-    { label: "Session", value: q.session, c: q.conf.session },
-    { label: "Year", value: q.year, c: q.conf.year },
-    { label: "Question", value: q.qnum, c: q.conf.qnum },
-    { label: "Marks", value: q.marks, c: q.conf.marks },
-  ];
+  const progressPct = totalSession > 0 ? ((approved / totalSession) * 100).toFixed(1) : "100";
 
   return (
     <div className="min-h-screen bg-admin-paper font-body text-[14px] text-admin-ink">
       <header className="flex flex-wrap items-center gap-x-[22px] gap-y-2.5 bg-admin-ink px-5 py-2.5 text-[#E8EBEF]">
         <span className="font-display text-sm font-semibold">Questionbank admin</span>
-        <span className="text-[13px] text-[#9AA4B0]">Ingestion review</span>
-        <span className="text-[13px] text-[#9AA4B0] [font-variant-numeric:tabular-nums]">9709_s23_qp_11.pdf, job 214</span>
+        <nav className="flex gap-4">
+          <Link to="/admin" className="text-[13px] font-medium text-[#9AA4B0] hover:text-white hover:no-underline">Overview</Link>
+          <span className="text-[13px] font-semibold text-white">Ingestion review</span>
+          <Link to="/admin/questions/new" className="text-[13px] font-medium text-[#9AA4B0] hover:text-white hover:no-underline">Add question</Link>
+          <Link to="/admin/questions/all" className="text-[13px] font-medium text-[#9AA4B0] hover:text-white hover:no-underline">All questions</Link>
+        </nav>
         <div className="ml-auto flex items-center gap-3.5">
           <span className="text-[13px] text-[#9AA4B0] [font-variant-numeric:tabular-nums]">
-            {done} reviewed, {rate} a minute
+            {approved} approved ({rate}/min)
           </span>
           <div className="flex items-baseline gap-1.5 [font-variant-numeric:tabular-nums]">
-            <span className="font-display text-lg font-semibold">{left}</span>
-            <span className="text-[13px] text-[#9AA4B0]">left of {QUEUE_TOTAL}</span>
+            <span className="font-display text-lg font-semibold">{queue.length}</span>
+            <span className="text-[13px] text-[#9AA4B0]">remaining</span>
           </div>
         </div>
       </header>
       <div className="h-[3px] bg-[#2A3140]">
-        <div className="h-full bg-cobalt transition-[width] duration-200" style={{ width: `${((done / QUEUE_TOTAL) * 100).toFixed(1)}%` }} />
+        <div className="h-full bg-cobalt transition-[width] duration-200" style={{ width: `${progressPct}%` }} />
       </div>
 
-      <main className="mx-auto grid max-w-[1500px] min-h-[calc(100vh-116px)] grid-cols-[minmax(0,1.35fr)_minmax(340px,0.75fr)] border border-admin-line bg-surface max-[980px]:grid-cols-1">
-        <section className="min-w-0 p-5">
-          <div className="mb-3 flex flex-wrap items-baseline gap-x-[18px] gap-y-2">
-            <span className="text-[13px] font-semibold [font-variant-numeric:tabular-nums]">Crop {done + 1} of {QUEUE_TOTAL}</span>
-            <span className="text-[13px] text-admin-graphite [font-variant-numeric:tabular-nums]">
-              9709 Paper {q.variant} · {q.session} {q.year} · page {q.page}
-            </span>
-            <span className="ml-auto text-[13px]" style={{ color: lowest < 0.7 ? "var(--color-ember)" : "var(--color-admin-graphite)" }}>
-              {lowest < 0.7 ? "Low-confidence fields below, check before approving" : "All fields above 70% confidence"}
-            </span>
-          </div>
-          <div className="relative aspect-[16/10] border border-admin-line bg-white">
-            <div className="flex h-full w-full items-center justify-center px-6 text-center text-sm text-admin-graphite">
-              Extracted crop — {q.session} {q.year} Q{q.qnum}
-            </div>
-            {q.cropFlag && (
-              <div className="pointer-events-none absolute bottom-2.5 left-2.5 bg-ember px-2 py-1 text-xs font-semibold text-white">
-                Extractor flagged this crop: {q.cropFlag}
-              </div>
-            )}
-          </div>
-          <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1.5 text-[13px] text-admin-graphite">
-            <span className="[font-variant-numeric:tabular-nums]">Page {q.page}, bounds {q.bounds}</span>
-            <span>Scheme crop: {q.schemeStatus}</span>
-          </div>
-        </section>
+      {loading && <div className="p-8 text-admin-graphite">Loading unreviewed questions…</div>}
+      {error && <div className="p-8 text-ember">{error}</div>}
 
-        <aside className="flex flex-col border-l border-admin-line p-5 max-[980px]:border-l-0 max-[980px]:border-t">
-          <h2 className="mb-3 font-display text-[15px] font-semibold">Detected metadata</h2>
-          <div className="border-t border-admin-line">
-            {fields.map((f) => (
-              <div
-                key={f.label}
-                className="grid grid-cols-[112px_minmax(0,1fr)_auto] items-baseline gap-2.5 border-b border-admin-line py-2"
-                style={{ background: f.c < 0.7 ? "rgba(184,87,8,.07)" : "transparent" }}
-              >
-                <span className="text-[13px] text-admin-graphite">{f.label}</span>
-                <span className="text-sm font-semibold [font-variant-numeric:tabular-nums]">{f.value}</span>
-                <span className="text-xs [font-variant-numeric:tabular-nums]" style={{ color: confColor(f.c) }}>
-                  {f.c === 1 ? "from filename" : pct(f.c)}
+      {!loading && !error && !q && (
+        <main className="mx-auto max-w-[720px] px-5 py-16 text-center">
+          <h1 className="font-display text-2xl font-semibold">Review queue is clear</h1>
+          <p className="mt-2 text-admin-graphite">
+            Every uploaded question has been reviewed and published to students.
+          </p>
+          <div className="mt-6 flex justify-center gap-3">
+            <Link to="/admin/questions/new" className="bg-cobalt px-5 py-2.5 text-sm font-semibold text-cobalt-ink hover:bg-cobalt-press hover:no-underline">
+              Add a question
+            </Link>
+            <Link to="/admin/questions/all" className="border border-admin-line bg-surface px-5 py-2.5 text-sm font-medium text-admin-ink hover:no-underline">
+              Browse all questions
+            </Link>
+          </div>
+        </main>
+      )}
+
+      {!loading && !error && q && (
+        <>
+          <main className="mx-auto grid min-h-[calc(100vh-116px)] max-w-[1500px] grid-cols-[minmax(0,1.35fr)_minmax(340px,0.75fr)] border border-admin-line bg-surface max-[980px]:grid-cols-1">
+            <section className="min-w-0 p-5">
+              <div className="mb-3 flex flex-wrap items-baseline gap-x-[18px] gap-y-2">
+                <span className="text-[13px] font-semibold [font-variant-numeric:tabular-nums]">
+                  Item {(i % queue.length) + 1} of {queue.length}
                 </span>
-              </div>
-            ))}
-          </div>
-
-          <div className="py-3">
-            <span className="text-[13px] text-admin-graphite">Topics</span>
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {q.topics.map((t) => (
-                <span
-                  key={t.name}
-                  className="border px-2.5 py-1.5 text-[13px] font-medium"
-                  style={{
-                    background: t.conf < 0.7 ? "rgba(184,87,8,.07)" : "var(--color-tint)",
-                    borderColor: t.conf < 0.7 ? "var(--color-ember)" : "transparent",
-                  }}
-                >
-                  {t.name} <span className="[font-variant-numeric:tabular-nums]" style={{ color: confColor(t.conf) }}>{pct(t.conf)}</span>
+                <span className="text-[13px] text-admin-graphite [font-variant-numeric:tabular-nums]">
+                  {q.code} Paper {q.variant} · {q.session} {q.year} · Q{q.question_number}
                 </span>
-              ))}
-            </div>
-            {q.topicWarn && <p className="mt-2.5 text-[13px] leading-[1.5] text-ember">{q.topicWarn}</p>}
-          </div>
+                <span className="ml-auto text-[13px] text-ember">State: {q.state}</span>
+              </div>
 
-          <div className="mt-auto pt-4 text-[13px] leading-[1.6] text-admin-graphite">
-            Session so far: {approved} approved, {sentBack} sent back. Everything you approve is live to students
-            immediately.
-          </div>
-        </aside>
-      </main>
+              <div className="border border-admin-line bg-white p-3">
+                <img
+                  src={q.content.url}
+                  alt={`Question ${q.question_number}`}
+                  className="mx-auto max-h-[380px] w-full object-contain"
+                />
+              </div>
 
-      <footer className="sticky bottom-0 mx-auto flex max-w-[1500px] flex-wrap items-center gap-x-2.5 gap-y-2 border-t-2 border-admin-ink bg-surface px-5 py-3">
-        <button type="button" onClick={() => act("approve")} className="cursor-pointer border-none bg-cobalt px-[22px] py-3 font-body text-[15px] font-semibold text-cobalt-ink transition-colors hover:bg-cobalt-press active:translate-y-px">
-          Approve <kbd className="ml-1.5 bg-white/20 px-1.5 py-0.5 font-display text-[11px] font-semibold">A</kbd>
-        </button>
-        <button type="button" onClick={() => act("crop")} className="cursor-pointer border border-admin-line bg-transparent px-4 py-[11px] font-body text-sm font-medium text-admin-ink hover:border-admin-graphite">
-          Fix crop <kbd className="ml-1.5 border border-admin-line px-1.5 py-0.5 font-display text-[11px] font-semibold">C</kbd>
-        </button>
-        <button type="button" onClick={() => act("tags")} className="cursor-pointer border border-admin-line bg-transparent px-4 py-[11px] font-body text-sm font-medium text-admin-ink hover:border-admin-graphite">
-          Fix tags <kbd className="ml-1.5 border border-admin-line px-1.5 py-0.5 font-display text-[11px] font-semibold">T</kbd>
-        </button>
-        <button type="button" onClick={() => act("skip")} className="cursor-pointer border border-admin-line bg-transparent px-4 py-[11px] font-body text-sm font-medium text-admin-graphite hover:border-admin-graphite hover:text-admin-ink">
-          Skip <kbd className="ml-1.5 border border-admin-line px-1.5 py-0.5 font-display text-[11px] font-semibold">S</kbd>
-        </button>
-        {note && <span className="ml-2 text-[13px]" style={{ color: noteColor }}>{note}</span>}
-        <span className="ml-auto text-[13px] text-admin-graphite max-[640px]:hidden">Arrow keys move between crops without deciding</span>
-      </footer>
+              {q.marking_scheme?.url && (
+                <div className="mt-4">
+                  <div className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-admin-graphite">
+                    Attached marking scheme
+                  </div>
+                  <div className="border border-admin-line bg-white p-3">
+                    <img
+                      src={q.marking_scheme.url}
+                      alt="Marking scheme"
+                      className="mx-auto max-h-[260px] w-full object-contain"
+                    />
+                  </div>
+                </div>
+              )}
+            </section>
+
+            <aside className="flex flex-col border-l border-admin-line p-5 max-[980px]:border-l-0 max-[980px]:border-t">
+              <h2 className="mb-3 font-display text-[15px] font-semibold">Question metadata</h2>
+              <div className="border-t border-admin-line">
+                {[
+                  { label: "Subject", value: `${q.subject} ${q.code}` },
+                  { label: "Variant", value: `Paper ${q.variant}` },
+                  { label: "Session", value: q.session },
+                  { label: "Year", value: String(q.year) },
+                  { label: "Question", value: `Q${q.question_number}` },
+                  { label: "Marks", value: String(q.marks) },
+                ].map((f) => (
+                  <div
+                    key={f.label}
+                    className="grid grid-cols-[112px_minmax(0,1fr)] items-baseline gap-2.5 border-b border-admin-line py-2"
+                  >
+                    <span className="text-[13px] text-admin-graphite">{f.label}</span>
+                    <span className="text-sm font-semibold [font-variant-numeric:tabular-nums]">{f.value}</span>
+                  </div>
+                ))}
+              </div>
+
+              <div className="py-3">
+                <span className="text-[13px] text-admin-graphite">Topic</span>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  <span className="border border-transparent bg-tint px-2.5 py-1.5 text-[13px] font-medium">
+                    {topicLabel(q.topic)}
+                  </span>
+                </div>
+              </div>
+
+              <div className="py-2">
+                <span className="text-[13px] text-admin-graphite">Extracted text</span>
+                <p className="mt-1 max-h-[160px] overflow-y-auto whitespace-pre-wrap border border-admin-line bg-admin-paper p-2.5 text-xs leading-relaxed text-admin-ink">
+                  {q.text}
+                </p>
+              </div>
+
+              <div className="mt-auto pt-4 text-[13px] leading-[1.6] text-admin-graphite">
+                Session so far: {approved} approved, {skipped} skipped. Approving publishes this question to students immediately.
+              </div>
+            </aside>
+          </main>
+
+          <footer className="sticky bottom-0 mx-auto flex max-w-[1500px] flex-wrap items-center gap-x-2.5 gap-y-2 border-t-2 border-admin-ink bg-surface px-5 py-3">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void act("approve")}
+              className="cursor-pointer border-none bg-cobalt px-[22px] py-3 font-body text-[15px] font-semibold text-cobalt-ink transition-colors hover:bg-cobalt-press active:translate-y-px disabled:opacity-50"
+            >
+              Approve <kbd className="ml-1.5 bg-white/20 px-1.5 py-0.5 font-display text-[11px] font-semibold">A</kbd>
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void act("edit")}
+              className="cursor-pointer border border-admin-line bg-transparent px-4 py-[11px] font-body text-sm font-medium text-admin-ink hover:border-admin-graphite"
+            >
+              Edit crop / tags <kbd className="ml-1.5 border border-admin-line px-1.5 py-0.5 font-display text-[11px] font-semibold">E</kbd>
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void act("skip")}
+              className="cursor-pointer border border-admin-line bg-transparent px-4 py-[11px] font-body text-sm font-medium text-admin-graphite hover:border-admin-graphite hover:text-admin-ink"
+            >
+              Skip <kbd className="ml-1.5 border border-admin-line px-1.5 py-0.5 font-display text-[11px] font-semibold">S</kbd>
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void act("delete")}
+              className="cursor-pointer border border-ember bg-transparent px-4 py-[11px] font-body text-sm font-medium text-ember hover:bg-[rgba(184,87,8,.08)]"
+            >
+              Delete
+            </button>
+            {note && <span className="ml-2 text-[13px]" style={{ color: noteColor }}>{note}</span>}
+            <span className="ml-auto text-[13px] text-admin-graphite max-[640px]:hidden">Arrow keys move between items without deciding</span>
+          </footer>
+        </>
+      )}
     </div>
   );
 }

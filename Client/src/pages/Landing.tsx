@@ -1,46 +1,70 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-
-const TOPICS = [
-  { name: "Quadratics", count: 34, from: 2016, to: 2024 },
-  { name: "Functions", count: 29, from: 2016, to: 2024 },
-  { name: "Coordinate geometry", count: 38, from: 2016, to: 2024 },
-  { name: "Circular measure", count: 18, from: 2016, to: 2024 },
-  { name: "Trigonometry", count: 44, from: 2016, to: 2024 },
-  { name: "Series", count: 31, from: 2016, to: 2024 },
-  { name: "Differentiation", count: 56, from: 2016, to: 2024 },
-  { name: "Integration", count: 53, from: 2016, to: 2024 },
-];
-
-const DEMO: Record<string, { variant: string; session: string; year: string; qnum: string; marks: number }> = {
-  Integration: { variant: "1", session: "Oct/Nov", year: "2022", qnum: "9", marks: 9 },
-  Trigonometry: { variant: "2", session: "Feb/Mar", year: "2021", qnum: "4", marks: 6 },
-  Series: { variant: "3", session: "Oct/Nov", year: "2023", qnum: "5", marks: 7 },
-  Differentiation: { variant: "1", session: "May/June", year: "2019", qnum: "8", marks: 10 },
-  Quadratics: { variant: "2", session: "Oct/Nov", year: "2020", qnum: "2", marks: 5 },
-};
-
-const COVERAGE = [
-  { subject: "Mathematics 9709", papers: "Paper 1", years: "2016–2024", count: 293, live: true },
-  { subject: "Physics 9702", papers: "—", years: "—", count: "In review" as const, live: false },
-  { subject: "Chemistry 9701", papers: "—", years: "—", count: "In review" as const, live: false },
-];
+import { getPublicCatalogRequest, type PublicCatalogResponse } from "../lib/api";
+import { TOPIC_OPTIONS, topicLabel } from "../lib/topics";
 
 const STEPS = [
-  { n: "01", title: "Pick a topic", body: "Choose a syllabus topic and, if you want, narrow it by year, session or paper variant. You see how many questions match before you commit." },
-  { n: "02", title: "Attempt it on paper", body: "One question fills the screen with its marks and topic tags. Nothing else moves. You work it out on paper the way you will in the exam." },
-  { n: "03", title: "Mark yourself honestly", body: "Reveal the official marking scheme next to your question and enter what you scored. That number decides which topics come back tomorrow." },
+  {
+    n: "01",
+    title: "Pick a topic",
+    body: "Choose a syllabus topic and, if you want, narrow it by year, session or paper variant. You see how many questions match before you commit.",
+  },
+  {
+    n: "02",
+    title: "Attempt it on paper",
+    body: "One question fills the screen with its marks and topic tags. Nothing else moves. You work it out on paper the way you will in the exam.",
+  },
+  {
+    n: "03",
+    title: "Mark yourself honestly",
+    body: "Reveal the official marking scheme next to your question and enter what you scored. That number decides which topics come back tomorrow.",
+  },
 ];
 
 export function Landing() {
-  const [topic, setTopic] = useState("Integration");
+  const [catalog, setCatalog] = useState<PublicCatalogResponse | null>(null);
   const [revealed, setRevealed] = useState(false);
   const [score, setScore] = useState<number | null>(null);
 
-  const d = DEMO[topic] ?? DEMO.Integration;
-  const t = TOPICS.find((x) => x.name === topic);
-  const bankTotal = COVERAGE.filter((c) => c.live).reduce((a, c) => a + (typeof c.count === "number" ? c.count : 0), 0);
-  const pad = Array.from({ length: d.marks + 1 }, (_, n) => n);
+  useEffect(() => {
+    getPublicCatalogRequest()
+      .then((data) => setCatalog(data))
+      .catch(() => setCatalog({ totalQuestions: 0, topics: [], sampleQuestion: null }));
+  }, []);
+
+  const topicRows = TOPIC_OPTIONS.map((t) => {
+    const match = catalog?.topics.find((c) => c.slug === t.value);
+    return {
+      slug: t.value,
+      name: t.label,
+      count: match?.count ?? 0,
+      minYear: match?.minYear ?? null,
+      maxYear: match?.maxYear ?? null,
+    };
+  });
+
+  const bankTotal = catalog?.totalQuestions ?? 0;
+  const sample = catalog?.sampleQuestion ?? null;
+  const allMinYears = topicRows.map((t) => t.minYear).filter((y): y is number => y !== null);
+  const allMaxYears = topicRows.map((t) => t.maxYear).filter((y): y is number => y !== null);
+  const yearRange =
+    allMinYears.length && allMaxYears.length
+      ? `${Math.min(...allMinYears)}–${Math.max(...allMaxYears)}`
+      : "—";
+
+  const coverage = [
+    {
+      subject: "Mathematics 9709",
+      papers: "Paper 1",
+      years: yearRange,
+      count: bankTotal,
+      live: true,
+    },
+    { subject: "Physics 9702", papers: "—", years: "—", count: "In review" as const, live: false },
+    { subject: "Chemistry 9701", papers: "—", years: "—", count: "In review" as const, live: false },
+  ];
+
+  const pad = sample ? Array.from({ length: sample.marks + 1 }, (_, n) => n) : [];
 
   return (
     <div className="bg-paper font-body text-ink">
@@ -67,8 +91,7 @@ export function Landing() {
               Practise A-Level maths by topic, not by paper.
             </h1>
             <p className="mb-[26px] max-w-[44ch] text-lg leading-[1.6] text-graphite">
-              Pick a syllabus topic, get every past-paper question on it from the last eight years, attempt them on
-              paper, then check yourself against the official marking scheme.
+              Pick a syllabus topic, get real past-paper questions on it, attempt them on paper, then check yourself against the official marking scheme.
             </p>
             <div className="mb-[30px] flex flex-wrap items-center gap-3.5">
               <Link to="/signup" className="rounded-lg bg-cobalt px-7 py-4 text-[17px] font-semibold text-cobalt-ink transition-colors hover:bg-cobalt-press hover:no-underline">
@@ -78,9 +101,12 @@ export function Landing() {
             </div>
             <div className="flex flex-wrap gap-x-10 gap-y-6.5 border-t border-line pt-6">
               {[
-                { value: bankTotal.toLocaleString("en-GB"), label: "questions, marking schemes attached" },
+                {
+                  value: catalog === null ? "…" : bankTotal.toLocaleString("en-GB"),
+                  label: "reviewed questions, marking schemes attached",
+                },
                 { value: "1 subject", label: "Cambridge A-Level, more in review" },
-                { value: "2016–2024", label: "every session and variant" },
+                { value: yearRange, label: "sessions and variants covered" },
               ].map((s) => (
                 <div key={s.label}>
                   <div className="font-display text-[28px] font-semibold leading-none [font-variant-numeric:tabular-nums]">{s.value}</div>
@@ -91,85 +117,88 @@ export function Landing() {
           </div>
 
           <div className="min-w-0">
-            <div className="grid grid-cols-[206px_minmax(0,1fr)] overflow-hidden rounded-xl border border-line bg-surface shadow-sh2 max-[980px]:grid-cols-1">
-              <div className="border-r border-line p-4 max-[980px]:border-b max-[980px]:border-r-0">
-                <div className="mb-2.5 text-xs font-semibold text-graphite">Syllabus topic</div>
-                <div className="flex flex-col gap-px">
-                  {Object.keys(DEMO).map((name) => {
-                    const on = name === topic;
-                    const tp = TOPICS.find((x) => x.name === name);
-                    return (
-                      <button
-                        key={name}
-                        type="button"
-                        onClick={() => { setTopic(name); setRevealed(false); setScore(null); }}
-                        className="flex w-full cursor-pointer items-center gap-2 rounded-md border-none bg-transparent px-2.5 py-2 text-left font-body text-sm text-ink hover:bg-tint"
-                        style={{ background: on ? "var(--color-tint)" : "transparent", fontWeight: on ? 600 : 400 }}
-                      >
-                        <span className="min-w-0 flex-1">{name}</span>
-                        <span className="font-display text-xs text-graphite [font-variant-numeric:tabular-nums]">{tp?.count ?? 0}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-                <div className="mt-3.5 border-t border-line pt-3 text-[13px] leading-[1.5] text-graphite">
-                  {t?.count ?? 0} {topic.toLowerCase()} questions in 9709 Paper 1 alone.
-                </div>
-              </div>
-
-              <div className="flex min-w-0 flex-col">
-                <div className="flex flex-wrap gap-x-4.5 gap-y-1.5 border-b border-line p-4">
-                  {[
-                    { label: "Paper", value: `9709 Paper ${d.variant}` },
-                    { label: "Session", value: `${d.session} ${d.year}` },
-                    { label: "Question", value: d.qnum },
-                    { label: "Marks", value: d.marks },
-                  ].map((m) => (
-                    <div key={m.label} className="flex items-baseline gap-1.5">
-                      <span className="text-xs text-graphite">{m.label}</span>
-                      <span className="font-display text-[13px] font-semibold [font-variant-numeric:tabular-nums]">{m.value}</span>
-                    </div>
-                  ))}
-                </div>
-                <div className="flex aspect-[16/10] items-center justify-center border-b border-line bg-white p-4 text-center text-sm text-graphite">
-                  Drop a question crop
-                </div>
-                <div className="flex flex-wrap items-center gap-2.5 p-3.5">
-                  {!revealed ? (
-                    <button type="button" onClick={() => setRevealed(true)} className="cursor-pointer rounded-lg border-none bg-cobalt px-5 py-3 font-body text-[15px] font-semibold text-cobalt-ink transition-colors hover:bg-cobalt-press">
-                      Show marking scheme
-                    </button>
-                  ) : (
-                    <div className="flex w-full flex-wrap items-center gap-3">
-                      <span className="text-sm font-medium">How many marks did you get?</span>
-                      <div className="flex flex-wrap gap-1.5">
-                        {pad.map((n) => {
-                          const on = score === n;
-                          return (
-                            <button
-                              key={n}
-                              type="button"
-                              onClick={() => setScore(n)}
-                              className="h-[38px] w-[38px] cursor-pointer rounded font-display text-[15px] font-semibold [font-variant-numeric:tabular-nums]"
-                              style={{ border: `1px solid ${on ? "var(--color-ember)" : "var(--color-line)"}`, background: on ? "var(--color-ember)" : "var(--color-surface)", color: on ? "var(--color-cobalt-ink)" : "var(--color-ink)" }}
-                            >
-                              {n}
-                            </button>
-                          );
-                        })}
+            <div className="overflow-hidden rounded-xl border border-line bg-surface shadow-sh2">
+              {sample ? (
+                <div className="flex min-w-0 flex-col">
+                  <div className="flex flex-wrap gap-x-4.5 gap-y-1.5 border-b border-line p-4">
+                    {[
+                      { label: "Paper", value: `${sample.code} Variant ${sample.variant}` },
+                      { label: "Session", value: `${sample.session} ${sample.year}` },
+                      { label: "Question", value: `Q${sample.question_number}` },
+                      { label: "Topic", value: topicLabel(sample.topic) },
+                      { label: "Marks", value: sample.marks },
+                    ].map((m) => (
+                      <div key={m.label} className="flex items-baseline gap-1.5">
+                        <span className="text-xs text-graphite">{m.label}</span>
+                        <span className="font-display text-[13px] font-semibold [font-variant-numeric:tabular-nums]">{m.value}</span>
                       </div>
-                      <button type="button" onClick={() => { setRevealed(false); setScore(null); }} className="ml-auto cursor-pointer border-none bg-transparent py-1.5 font-body text-[13px] font-medium text-graphite hover:text-ink hover:underline">
-                        Reset
-                      </button>
+                    ))}
+                  </div>
+                  <div className="border-b border-line bg-white p-4">
+                    <img
+                      src={sample.content.url}
+                      alt={`Sample ${topicLabel(sample.topic)} question`}
+                      className="mx-auto max-h-[340px] w-full object-contain"
+                    />
+                  </div>
+                  {revealed && sample.marking_scheme?.url && (
+                    <div className="border-b border-line bg-tint p-4">
+                      <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-graphite">
+                        Official marking scheme
+                      </div>
+                      <img
+                        src={sample.marking_scheme.url}
+                        alt="Official marking scheme"
+                        className="mx-auto max-h-[260px] w-full object-contain"
+                      />
                     </div>
                   )}
+                  <div className="flex flex-wrap items-center gap-2.5 p-3.5">
+                    {!revealed ? (
+                      <button type="button" onClick={() => setRevealed(true)} className="cursor-pointer rounded-lg border-none bg-cobalt px-5 py-3 font-body text-[15px] font-semibold text-cobalt-ink transition-colors hover:bg-cobalt-press">
+                        Show marking scheme
+                      </button>
+                    ) : (
+                      <div className="flex w-full flex-wrap items-center gap-3">
+                        <span className="text-sm font-medium">How many marks did you get?</span>
+                        <div className="flex flex-wrap gap-1.5">
+                          {pad.map((n) => {
+                            const on = score === n;
+                            return (
+                              <button
+                                key={n}
+                                type="button"
+                                onClick={() => setScore(n)}
+                                className="h-[38px] w-[38px] cursor-pointer rounded font-display text-[15px] font-semibold [font-variant-numeric:tabular-nums]"
+                                style={{ border: `1px solid ${on ? "var(--color-ember)" : "var(--color-line)"}`, background: on ? "var(--color-ember)" : "var(--color-surface)", color: on ? "var(--color-cobalt-ink)" : "var(--color-ink)" }}
+                              >
+                                {n}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <button type="button" onClick={() => { setRevealed(false); setScore(null); }} className="ml-auto cursor-pointer border-none bg-transparent py-1.5 font-body text-[13px] font-medium text-graphite hover:text-ink hover:underline">
+                          Reset
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </div>
-              </div>
+              ) : (
+                <div className="flex aspect-[16/10] flex-col items-center justify-center p-8 text-center">
+                  <p className="font-display text-lg font-semibold text-ink">
+                    {catalog === null ? "Loading live sample question…" : "No reviewed questions published yet."}
+                  </p>
+                  <p className="mt-2 max-w-[38ch] text-sm text-graphite">
+                    Once an admin marks questions as reviewed in the bank, a live past-paper sample appears here automatically.
+                  </p>
+                </div>
+              )}
             </div>
             <p className="mt-3 px-0.5 text-[13px] text-graphite">
-              {score === null
-                ? "This is the practice screen. Pick a topic on the left and it loads a real question from that topic."
-                : `You scored ${score} of ${d.marks}. In the app that updates your ${topic.toLowerCase()} mastery and decides tomorrow's drill.`}
+              {score !== null && sample
+                ? `You scored ${score} of ${sample.marks}. In the app that updates your ${topicLabel(sample.topic).toLowerCase()} mastery and shapes tomorrow's drill.`
+                : "This is a live question from the bank. Create a free account to track your mastery across every topic."}
             </p>
           </div>
         </section>
@@ -183,18 +212,18 @@ export function Landing() {
                 <span key={h} className="text-xs font-semibold text-graphite" style={{ textAlign: i === 3 ? "right" : "left" }}>{h}</span>
               ))}
             </div>
-            {COVERAGE.map((c) => (
+            {coverage.map((c) => (
               <div key={c.subject} className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_92px_96px] items-baseline gap-4 border-b border-line py-3.5">
                 <span className="text-[15px] font-medium">{c.subject}</span>
                 <span className="text-[15px] text-graphite">{c.papers}</span>
                 <span className="text-[15px] text-graphite [font-variant-numeric:tabular-nums]">{c.years}</span>
                 <span className="text-right font-display text-base font-semibold [font-variant-numeric:tabular-nums]" style={{ color: c.live ? "var(--color-ink)" : "var(--color-graphite)" }}>
-                  {c.live ? c.count.toLocaleString("en-GB") : c.count}
+                  {c.live ? (typeof c.count === "number" ? c.count.toLocaleString("en-GB") : c.count) : c.count}
                 </span>
               </div>
             ))}
           </div>
-          <p className="mt-3.5 text-sm text-graphite">Counts update as questions clear review. Physics and Chemistry are being tagged now.</p>
+          <p className="mt-3.5 text-sm text-graphite">Counts update automatically as questions clear admin review.</p>
         </section>
 
         <section id="topics" className="mx-auto max-w-[1360px] border-t border-line px-10 py-[50px] max-[600px]:px-[18px]">
@@ -206,11 +235,15 @@ export function Landing() {
             <Link to="/browse" className="text-[15px] font-medium">See all subjects and topics</Link>
           </div>
           <div className="border-t border-line">
-            {TOPICS.map((t) => (
-              <Link key={t.name} to="/browse" className="grid grid-cols-[minmax(0,1fr)_132px_74px] items-center gap-4 border-b border-line py-3.5 transition-colors hover:bg-tint hover:no-underline">
+            {topicRows.map((t) => (
+              <Link key={t.slug} to="/browse" className="grid grid-cols-[minmax(0,1fr)_132px_74px] items-center gap-4 border-b border-line py-3.5 transition-colors hover:bg-tint hover:no-underline">
                 <span className="text-[15px] font-medium text-ink">{t.name}</span>
-                <span className="text-sm text-graphite [font-variant-numeric:tabular-nums]">{t.from}–{t.to}</span>
-                <span className="text-right font-display text-base font-semibold text-ink [font-variant-numeric:tabular-nums]">{t.count}</span>
+                <span className="text-sm text-graphite [font-variant-numeric:tabular-nums]">
+                  {t.minYear && t.maxYear ? `${t.minYear}–${t.maxYear}` : "—"}
+                </span>
+                <span className="text-right font-display text-base font-semibold text-ink [font-variant-numeric:tabular-nums]">
+                  {catalog === null ? "…" : t.count}
+                </span>
               </Link>
             ))}
           </div>
