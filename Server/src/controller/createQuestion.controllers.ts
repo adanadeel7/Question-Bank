@@ -283,7 +283,7 @@ async function reviewQuestionHandler(req: Request, res: Response) {
     const question = await Question.findByIdAndUpdate(
       id,
       { state: "reviewed" },
-      { new: true },
+      { returnDocument: "after" },
     );
 
     if (!question) {
@@ -365,7 +365,7 @@ async function updateQuestionHandler(req: Request, res: Response) {
       updateData.marking_scheme = newMarkingScheme;
     }
 
-    const question = await Question.findByIdAndUpdate(id, updateData, { new: true });
+    const question = await Question.findByIdAndUpdate(id, updateData, { returnDocument: "after" });
 
     // Only delete old assets AFTER the database update succeeds
     if (oldPublicIdsToDelete.length > 0) {

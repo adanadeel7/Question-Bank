@@ -53,7 +53,7 @@ async function updateMyProfileHandler(req: Request, res: Response) {
     const updated = await User.findByIdAndUpdate(
       req.user!.id,
       { $set: result.data },
-      { new: true },
+      { returnDocument: "after" },
     ).select("-password -twoFactorSecret -resetPassword -resetPasswordExpires -refreshTokenHash");
 
     if (!updated) {
