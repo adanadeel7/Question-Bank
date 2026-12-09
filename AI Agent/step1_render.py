@@ -86,6 +86,16 @@ def detect_skip_reason(page_number: int, text: str, paper_type: str) -> str | No
         return "cover page"
     if "ADDITIONAL PAGE" in upper and len(text.strip()) < 300:
         return "additional blank page"
+    if paper_type == "ms":
+        has_ms_table = "QUESTION" in upper and "ANSWER" in upper and "MARKS" in upper
+        if not has_ms_table and (
+            page_number == 1
+            or "GENERIC MARKING PRINCIPLES" in upper
+            or "MARK SCHEME NOTES" in upper
+            or "SPECIFIC MARKING PRINCIPLES" in upper
+            or "ABBREVIATIONS" in upper
+        ):
+            return "ms intro/notes page"
     return None
 
 
