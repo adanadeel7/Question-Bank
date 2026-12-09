@@ -10,6 +10,8 @@ import {
   logoutHandler,
   refreshHandler,
   meHandler,
+  googleAuthStartHandler,
+  googleAuthCallback,
 } from "../controller/auth.controllers.js";
 import { protect } from "../middlewares/auth.middleware.js";
 
@@ -35,5 +37,7 @@ authRouter.post("/logout", logoutHandler);
 authRouter.post("/forgot-password", createStrictAuthLimiter(), forgotPasswordhandler);
 authRouter.post("/reset-password", createStrictAuthLimiter(), resetPasswordHandler);
 authRouter.get("/me", protect, meHandler);
+authRouter.get("/google", googleAuthStartHandler);
+authRouter.get("/google/callback", googleAuthCallback);
 
 export default authRouter;

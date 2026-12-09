@@ -467,6 +467,169 @@ async function meHandler(req: Request, res: Response) {
   });
 }
 
+function getGoogleOAuthConfig() {
+  const clientId = process.env.GOOGLE_CLIENT_ID;
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+  const callbackUrl = process.env.GOOGLE_CALLBACK_URL;
+  if (!clientId || !clientSecret || !callbackUrl) {
+    return null;
+  }
+  return { clientId, clientSecret, callbackUrl };
+}
+
+function getOAuthStateCookieOptions() {
+  const isProd = process.env.NODE_ENV === "production" || Boolean(process.env.RENDER);
+  return {
+    httpOnly: true,
+    secure: isProd,
+    sameSite: "lax" as const,
+    path: "/",
+  };
+}
+
+async function googleAuthStartHandler(_req: Request, res: Response) {
+  const config = getGoogleOAuthConfig();
+  if (!config) {
+    return res.redirect(`${getAppURL()}/login?error=${encodeURIComponent("Google sign-in is not configured yet.")}`);
+  }
+
+  const state = crypto.randomBytes(32).toString("hex");
+  res.cookie("oauthState", state, {
+    ...getOAuthStateCookieOptions(),
+    maxAge: 10 * 60 * 1000, // 10 minutes
+  });
+
+  const params = new URLSearchParams({
+    client_id: config.clientId,
+    redirect_uri: config.callbackUrl,
+    response_type: "code",
+    scope: "openid email profile",
+    state,
+    prompt: "select_account",
+  });
+
+  return res.redirect(`https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`);
+}
+
+async function googleAuthCallback(req: Request, res: Response) {
+  const frontendUrl = getAppURL();
+  const redirectWithError = (msg: string) =>
+    res.redirect(`${frontendUrl}/login?error=${encodeURIComponent(msg)}`);
+
+  const config = getGoogleOAuthConfig();
+  if (!config) {
+    return redirectWithError("Google sign-in is not configured yet.");
+  }
+
+  const oauthError = typeof req.query.error === "string" ? req.query.error : undefined;
+  if (oauthError) {
+    return redirectWithError("Google sign-in was cancelled.");
+  }
+
+  const code = typeof req.query.code === "string" ? req.query.code : undefined;
+  const returnedState = typeof req.query.state === "string" ? req.query.state : undefined;
+  const storedState = typeof req.cookies?.oauthState === "string" ? req.cookies.oauthState : undefined;
+
+  res.clearCookie("oauthState", getOAuthStateCookieOptions());
+
+  if (!code || !returnedState || !storedState) {
+    return redirectWithError("Invalid Google sign-in session. Please try again.");
+  }
+
+  const returnedBuf = Buffer.from(returnedState);
+  const storedBuf = Buffer.from(storedState);
+  if (returnedBuf.length !== storedBuf.length || !crypto.timingSafeEqual(returnedBuf, storedBuf)) {
+    return redirectWithError("Google sign-in state mismatch. Please try again.");
+  }
+
+  try {
+    // 1. Exchange authorization code for Google access token
+    const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        code,
+        client_id: config.clientId,
+        client_secret: config.clientSecret,
+        redirect_uri: config.callbackUrl,
+        grant_type: "authorization_code",
+      }),
+    });
+
+    if (!tokenRes.ok) {
+      console.error("Google token exchange failed:", await tokenRes.text());
+      return redirectWithError("Could not complete Google sign-in. Please try again.");
+    }
+
+    const tokenData = (await tokenRes.json()) as { access_token?: string };
+    if (!tokenData.access_token) {
+      return redirectWithError("Could not complete Google sign-in.");
+    }
+
+    // 2. Fetch verified user profile from Google
+    const profileRes = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
+      headers: { Authorization: `Bearer ${tokenData.access_token}` },
+    });
+
+    if (!profileRes.ok) {
+      console.error("Google userinfo failed:", await profileRes.text());
+      return redirectWithError("Could not read your Google profile.");
+    }
+
+    const profile = (await profileRes.json()) as {
+      sub?: string;
+      email?: string;
+      email_verified?: boolean;
+      name?: string;
+    };
+
+    if (!profile.sub || !profile.email || !profile.email_verified) {
+      return redirectWithError("Your Google account must have a verified email address.");
+    }
+
+    const normalizedEmail = profile.email.toLowerCase().trim();
+    const displayName = (profile.name?.trim() || normalizedEmail.split("@")[0]).slice(0, 100);
+
+    // 3. Find existing user by googleId or email, or create a new student account
+    let user = await User.findOne({ googleId: profile.sub });
+    let isNewUser = false;
+
+    if (!user) {
+      user = await User.findOne({ email: normalizedEmail });
+      if (user) {
+        user.googleId = profile.sub;
+        user.isEmailVerified = true;
+      } else {
+        isNewUser = true;
+        user = new User({
+          name: displayName,
+          email: normalizedEmail,
+          googleId: profile.sub,
+          isEmailVerified: true,
+          twoFactorEnabled: false,
+          role: "student",
+        });
+      }
+    }
+
+    // 4. Issue rotated refresh token cookie (frontend AuthContext fetches accessToken via /auth/refresh)
+    const refreshToken = createRefreshToken(user.id, Number(user.tokenVersion), user.role);
+    user.refreshTokenHash = hashToken(refreshToken);
+    await user.save();
+
+    res.cookie("refreshToken", refreshToken, {
+      ...getRefreshCookieOptions(),
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+    });
+
+    const destination = isNewUser || !user.onboardingCompleted ? "/onboarding" : "/dashboard";
+    return res.redirect(`${frontendUrl}${destination}`);
+  } catch (error) {
+    console.error("Google OAuth callback error:", error);
+    return redirectWithError("Google sign-in failed. Please try again.");
+  }
+}
+
 export {
   verifyEmailHandler,
   resendVerificationHandler,
@@ -477,6 +640,8 @@ export {
   forgotPasswordhandler,
   resetPasswordHandler,
   meHandler,
+  googleAuthStartHandler,
+  googleAuthCallback,
   getRefreshCookieOptions,
   formatUser,
 };

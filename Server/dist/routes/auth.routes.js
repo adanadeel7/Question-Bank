@@ -27,4 +27,6 @@ authRouter.post("/logout", auth_controllers_js_1.logoutHandler);
 authRouter.post("/forgot-password", createStrictAuthLimiter(), auth_controllers_js_1.forgotPasswordhandler);
 authRouter.post("/reset-password", createStrictAuthLimiter(), auth_controllers_js_1.resetPasswordHandler);
 authRouter.get("/me", auth_middleware_js_1.protect, auth_controllers_js_1.meHandler);
+authRouter.get("/google", auth_controllers_js_1.googleAuthStartHandler);
+authRouter.get("/google/callback", auth_controllers_js_1.googleAuthCallback);
 exports.default = authRouter;

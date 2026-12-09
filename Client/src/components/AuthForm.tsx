@@ -81,9 +81,10 @@ export function AuthForm({ mode, onSubmit }: AuthFormProps) {
     <div className="max-w-[420px]">
       <button
         type="button"
-        disabled
-        title="Google sign-in is coming soon"
-        className="flex w-full cursor-not-allowed items-center justify-center gap-[11px] rounded-lg border border-line bg-surface px-[18px] py-[14px] font-body text-base font-semibold text-ink opacity-50"
+        onClick={() => {
+          window.location.href = `${import.meta.env.VITE_API_URL}/auth/google`;
+        }}
+        className="flex w-full cursor-pointer items-center justify-center gap-[11px] rounded-lg border border-line bg-surface px-[18px] py-[14px] font-body text-base font-semibold text-ink transition-colors duration-100 hover:border-graphite hover:bg-paper focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt"
       >
         <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true">
           <path fill="#4285F4" d="M22.5 12.2c0-.8-.1-1.4-.2-2H12v3.9h6c-.1 1-.8 2.5-2.2 3.5l3.4 2.6c2-1.9 3.3-4.6 3.3-8Z" />
@@ -91,7 +92,7 @@ export function AuthForm({ mode, onSubmit }: AuthFormProps) {
           <path fill="#FBBC05" d="M6 14.5a6.5 6.5 0 0 1 0-4.2L2.5 7.6a10.9 10.9 0 0 0 0 9.6L6 14.5Z" />
           <path fill="#EA4335" d="M12 5.5c1.6 0 3 .6 4.1 1.6l3-3A10.6 10.6 0 0 0 12 1a10.9 10.9 0 0 0-9.5 5.6L6 9.3A6.3 6.3 0 0 1 12 5.5Z" />
         </svg>
-        Continue with Google (coming soon)
+        Continue with Google
       </button>
 
       <div className="my-[22px] flex items-center gap-[14px]">

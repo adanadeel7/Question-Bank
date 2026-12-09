@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { AuthLayout } from "../../components/AuthLayout";
 import { AuthForm } from "../../components/AuthForm";
 import { useAuth } from "../../context/AuthContext";
@@ -9,6 +9,8 @@ export function Login() {
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const [searchParams] = useSearchParams();
+  const oauthError = searchParams.get("error");
   const [mathCount, setMathCount] = useState<number | null>(null);
 
   useEffect(() => {
@@ -59,6 +61,11 @@ export function Login() {
         </div>
       }
     >
+      {oauthError && (
+        <p className="mb-4 max-w-[420px] rounded-lg border border-ember bg-[rgba(184,87,8,.07)] px-3.5 py-2.5 text-sm text-ember">
+          {oauthError}
+        </p>
+      )}
       <AuthForm mode="login" onSubmit={handleSubmit} />
       <p className="mt-[18px] text-[15px] text-graphite">
         No account yet?{" "}
