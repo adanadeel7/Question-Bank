@@ -38,6 +38,21 @@ export function NavRail() {
         );
       })}
       <div className="flex-1 max-[760px]:hidden" />
+      {user?.role === "admin" && (
+        <Link
+          to="/admin"
+          title="Admin panel"
+          className="mb-1 grid h-[46px] w-[46px] place-items-center rounded-[10px] transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt"
+          style={{
+            background: location.pathname.startsWith("/admin") ? "var(--color-tint)" : "transparent",
+            color: location.pathname.startsWith("/admin") ? "var(--color-cobalt)" : "var(--color-ember)",
+          }}
+        >
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12 3 4 7v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V7l-8-4Z" />
+          </svg>
+        </Link>
+      )}
       <Link
         to="/settings"
         title="Profile and settings"
