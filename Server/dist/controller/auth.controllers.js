@@ -29,17 +29,20 @@ function getJwtAccessSecret() {
     return secret;
 }
 function getAppURL() {
-    return process.env.APP_URL || "http://localhost:5173";
+    return (process.env.APP_URL || "http://localhost:5173").replace(/\/+$/, "");
 }
 function hashToken(token) {
     return crypto_1.default.createHash("sha256").update(token).digest("hex");
 }
 function getRefreshCookieOptions() {
     const isProd = process.env.NODE_ENV === "production";
+    const sameSiteEnv = process.env.COOKIE_SAME_SITE;
+    // Cross-site deploys (e.g. Vercel/Netlify frontend + Render backend) require SameSite=None + Secure
+    const sameSite = sameSiteEnv ?? (isProd ? "none" : "lax");
     return {
         httpOnly: true,
-        secure: isProd,
-        sameSite: "lax",
+        secure: isProd || sameSite === "none",
+        sameSite,
         path: "/",
     };
 }

@@ -26,9 +26,11 @@ app.use((_req: Request, res: Response, next: NextFunction) => {
   next();
 });
 
+const allowedOrigin = process.env.APP_URL?.replace(/\/+$/, "");
+
 app.use(
   cors({
-    origin: process.env.APP_URL,
+    origin: allowedOrigin,
     credentials: true,
   }),
 );

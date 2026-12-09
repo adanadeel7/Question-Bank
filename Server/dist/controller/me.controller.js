@@ -48,7 +48,7 @@ async function updateMyProfileHandler(req, res) {
         });
     }
     try {
-        const updated = await User_models_js_1.User.findByIdAndUpdate(req.user.id, { $set: result.data }, { new: true }).select("-password -twoFactorSecret -resetPassword -resetPasswordExpires -refreshTokenHash");
+        const updated = await User_models_js_1.User.findByIdAndUpdate(req.user.id, { $set: result.data }, { returnDocument: "after" }).select("-password -twoFactorSecret -resetPassword -resetPasswordExpires -refreshTokenHash");
         if (!updated) {
             return res.status(404).json({ message: "User not found" });
         }

@@ -249,7 +249,7 @@ async function reviewQuestionHandler(req, res) {
         });
     }
     try {
-        const question = await Questions_models_js_1.Question.findByIdAndUpdate(id, { state: "reviewed" }, { new: true });
+        const question = await Questions_models_js_1.Question.findByIdAndUpdate(id, { state: "reviewed" }, { returnDocument: "after" });
         if (!question) {
             return res.status(404).json({
                 message: "Question not found",
@@ -312,7 +312,7 @@ async function updateQuestionHandler(req, res) {
             oldPublicIdsToDelete.push(existing.marking_scheme.publicId);
             updateData.marking_scheme = newMarkingScheme;
         }
-        const question = await Questions_models_js_1.Question.findByIdAndUpdate(id, updateData, { new: true });
+        const question = await Questions_models_js_1.Question.findByIdAndUpdate(id, updateData, { returnDocument: "after" });
         // Only delete old assets AFTER the database update succeeds
         if (oldPublicIdsToDelete.length > 0) {
             await Promise.allSettled(oldPublicIdsToDelete.map((pid) => (0, cloudinaryUpload_js_1.deleteFromCloudinary)(pid)));

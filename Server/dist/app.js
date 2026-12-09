@@ -15,10 +15,8 @@ const attempts_routes_js_1 = __importDefault(require("./routes/attempts.routes.j
 const me_routes_js_1 = __importDefault(require("./routes/me.routes.js"));
 const history_routes_js_1 = __importDefault(require("./routes/history.routes.js"));
 const app = (0, express_1.default)();
-// Trust first reverse proxy (Railway/Render/Cloudflare) so rate limiting uses client IP
 app.set("trust proxy", 1);
 app.disable("x-powered-by");
-// Standard security headers
 app.use((_req, res, next) => {
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("X-Frame-Options", "DENY");
@@ -29,20 +27,19 @@ app.use((_req, res, next) => {
     }
     next();
 });
+const allowedOrigin = process.env.APP_URL?.replace(/\/+$/, "");
 app.use((0, cors_1.default)({
-    origin: process.env.APP_URL,
+    origin: allowedOrigin,
     credentials: true,
 }));
 app.use(express_1.default.json({ limit: "100kb" }));
 app.use((0, cookie_parser_1.default)());
-// Auth endpoints are brute-force targets, so they get a dedicated budget.
 const authLimiter = (0, express_rate_limit_1.default)({
     windowMs: 15 * 60 * 1000,
     max: 100,
     standardHeaders: true,
     legacyHeaders: false,
 });
-// Normal app usage budget
 const apiLimiter = (0, express_rate_limit_1.default)({
     windowMs: 15 * 60 * 1000,
     max: 1000,
@@ -59,7 +56,6 @@ app.use("/questions", createQuestionUser_js_1.default);
 app.use("/attempts", attempts_routes_js_1.default);
 app.use("/me", me_routes_js_1.default);
 app.use("/history", history_routes_js_1.default);
-// Global error handler — prevents leaking HTML/stack traces on Multer or malformed JSON errors
 app.use((err, _req, res, _next) => {
     if (err instanceof multer_1.default.MulterError) {
         if (err.code === "LIMIT_FILE_SIZE") {

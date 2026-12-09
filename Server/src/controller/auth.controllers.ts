@@ -26,7 +26,7 @@ function getJwtAccessSecret(): string {
 }
 
 function getAppURL(): string {
-  return process.env.APP_URL || "http://localhost:5173";
+  return (process.env.APP_URL || "http://localhost:5173").replace(/\/+$/, "");
 }
 
 function hashToken(token: string): string {
@@ -35,10 +35,13 @@ function hashToken(token: string): string {
 
 function getRefreshCookieOptions() {
   const isProd = process.env.NODE_ENV === "production";
+  const sameSiteEnv = process.env.COOKIE_SAME_SITE as "lax" | "none" | "strict" | undefined;
+  // Cross-site deploys (e.g. Vercel/Netlify frontend + Render backend) require SameSite=None + Secure
+  const sameSite = sameSiteEnv ?? (isProd ? "none" : "lax");
   return {
     httpOnly: true,
-    secure: isProd,
-    sameSite: "lax" as const,
+    secure: isProd || sameSite === "none",
+    sameSite,
     path: "/",
   };
 }
