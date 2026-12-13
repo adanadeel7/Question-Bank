@@ -5,15 +5,11 @@ import {
   createAttemptRequest,
   getMarkingSchemeRequest,
   type ApiQuestion,
+  type McqOption,
 } from "../lib/api";
 import { topicLabel } from "../lib/topics";
 
-const KEYS = [
-  { key: "Enter", does: "Show marking scheme" },
-  { key: "0–9", does: "Enter your marks" },
-  { key: "→", does: "Next question" },
-  { key: "S", does: "Skip" },
-];
+const MCQ_OPTIONS: McqOption[] = ["A", "B", "C", "D"];
 
 interface LocationState {
   questions?: ApiQuestion[];
@@ -28,6 +24,8 @@ export function PracticeSession() {
   const [i, setI] = useState(0);
   const [revealed, setRevealed] = useState(false);
   const [markingScheme, setMarkingScheme] = useState<{ url: string } | null>(null);
+  const [correctOption, setCorrectOption] = useState<McqOption | null>(null);
+  const [selectedOption, setSelectedOption] = useState<McqOption | null>(null);
   const [markingSchemeError, setMarkingSchemeError] = useState("");
   const [revealing, setRevealing] = useState(false);
   const [score, setScore] = useState<number | null>(null);
@@ -38,6 +36,7 @@ export function PracticeSession() {
   const [results, setResults] = useState<{ question: ApiQuestion; score: number | null }[]>([]);
 
   const q = questions[i];
+  const isMcq = q?.questionType === "mcq";
 
   useEffect(() => {
     const t = setInterval(() => setSeconds((s) => s + 1), 1000);
@@ -51,9 +50,32 @@ export function PracticeSession() {
     try {
       const data = await getMarkingSchemeRequest(q._id);
       setMarkingScheme(data.marking_scheme);
+      setCorrectOption(data.correctOption ?? null);
       setRevealed(true);
     } catch (err) {
       setMarkingSchemeError(err instanceof Error ? err.message : "Could not load the marking scheme");
+    } finally {
+      setRevealing(false);
+    }
+  }
+
+  async function handleSelectMcq(option: McqOption) {
+    if (!q || revealed || revealing) return;
+    setSelectedOption(option);
+    setRevealing(true);
+    setMarkingSchemeError("");
+    try {
+      const data = await getMarkingSchemeRequest(q._id);
+      const official = data.correctOption ?? null;
+      setCorrectOption(official);
+      setMarkingScheme(data.marking_scheme);
+      setRevealed(true);
+      if (official) {
+        setScore(option === official ? q.marks : 0);
+      }
+    } catch (err) {
+      setSelectedOption(null);
+      setMarkingSchemeError(err instanceof Error ? err.message : "Could not check answer");
     } finally {
       setRevealing(false);
     }
@@ -88,6 +110,8 @@ export function PracticeSession() {
     setI((prev) => prev + 1);
     setRevealed(false);
     setMarkingScheme(null);
+    setCorrectOption(null);
+    setSelectedOption(null);
     setMarkingSchemeError("");
     setSubmitError("");
     setScore(null);
@@ -98,14 +122,50 @@ export function PracticeSession() {
     function onKey(e: KeyboardEvent) {
       const target = e.target as HTMLElement;
       if (target && /input|textarea/i.test(target.tagName)) return;
-      if (e.key === "Enter" && !revealed) { e.preventDefault(); doReveal(); return; }
-      if (/^[0-9]$/.test(e.key) && revealed && q) {
-        const n = parseInt(e.key, 10);
-        if (n <= q.marks) { e.preventDefault(); setScore(n); }
+
+      if (isMcq) {
+        const upper = e.key.toUpperCase();
+        if (!revealed && (upper === "A" || upper === "B" || upper === "C" || upper === "D")) {
+          e.preventDefault();
+          void handleSelectMcq(upper as McqOption);
+          return;
+        }
+        if ((e.key === "ArrowRight" || e.key === "Enter") && revealed && score !== null) {
+          e.preventDefault();
+          void doNext();
+          return;
+        }
+        if (e.key.toLowerCase() === "s" && !revealed) {
+          e.preventDefault();
+          void doNext();
+          return;
+        }
         return;
       }
-      if (e.key === "ArrowRight" && score !== null) { e.preventDefault(); doNext(); return; }
-      if (e.key.toLowerCase() === "s" && !revealed) { e.preventDefault(); doNext(); return; }
+
+      if (e.key === "Enter" && !revealed) {
+        e.preventDefault();
+        void doReveal();
+        return;
+      }
+      if (/^[0-9]$/.test(e.key) && revealed && q) {
+        const n = parseInt(e.key, 10);
+        if (n <= q.marks) {
+          e.preventDefault();
+          setScore(n);
+        }
+        return;
+      }
+      if (e.key === "ArrowRight" && score !== null) {
+        e.preventDefault();
+        void doNext();
+        return;
+      }
+      if (e.key.toLowerCase() === "s" && !revealed) {
+        e.preventDefault();
+        void doNext();
+        return;
+      }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -130,6 +190,19 @@ export function PracticeSession() {
     );
   }
 
+  const keys = isMcq
+    ? [
+        { key: "A–D", choose: "Pick an answer" },
+        { key: "Enter / →", choose: "Next question" },
+        { key: "S", choose: "Skip" },
+      ]
+    : [
+        { key: "Enter", choose: "Show marking scheme" },
+        { key: "0–9", choose: "Enter your marks" },
+        { key: "→", choose: "Next question" },
+        { key: "S", choose: "Skip" },
+      ];
+
   const segments = Array.from({ length: total }, (_, k) => ({
     bg: k < i ? "var(--color-cobalt)" : k === i ? "var(--color-cobalt-mid)" : "var(--color-line)",
   }));
@@ -137,11 +210,15 @@ export function PracticeSession() {
   const pad = Array.from({ length: q.marks + 1 }, (_, n) => n);
   const frac = score === null ? 0 : score / q.marks;
   const scoreNote =
-    score === null ? "" :
-    frac === 1 ? "Full marks. Your topic mastery moves up." :
-    frac >= 0.6 ? "Most of the method marks. Mastery moves up a little." :
-    frac > 0 ? "Partial credit. This topic stays near the top of your drill." :
-    "Nothing yet. This topic stays a priority in your weakest-topics drill.";
+    score === null
+      ? ""
+      : frac === 1
+        ? "Full marks. Your topic mastery moves up."
+        : frac >= 0.6
+          ? "Most of the method marks. Mastery moves up a little."
+          : frac > 0
+            ? "Partial credit. This topic stays near the top of your drill."
+            : "Nothing yet. This topic stays a priority in your weakest-topics drill.";
 
   const mins = Math.floor(seconds / 60);
   const secs = seconds % 60;
@@ -180,51 +257,145 @@ export function PracticeSession() {
           <section className="flex min-w-0 flex-col gap-4">
             <figure
               className="relative m-0 overflow-hidden border border-line bg-surface shadow-sh2 transition-transform duration-[340ms]"
-              style={{ transform: revealed ? "translateY(-6px)" : "none", transitionTimingFunction: "cubic-bezier(.2,.8,.2,1)" }}
+              style={{ transform: revealed && !isMcq ? "translateY(-6px)" : "none", transitionTimingFunction: "cubic-bezier(.2,.8,.2,1)" }}
             >
-              <div className="paper-sheet relative aspect-[16/10] w-full overflow-hidden">
+              <div className="relative aspect-[16/10] w-full overflow-hidden bg-white">
                 <img src={q.content.url} alt={`Question ${q.question_number}`} className="h-full w-full object-contain" />
               </div>
             </figure>
 
             <div className="flex flex-wrap items-center gap-2">
               <span className="rounded bg-tint px-2.5 py-1.5 text-[13px] font-medium text-ink">{topicLabel(q.topic)}</span>
+              <span className="text-[13px] text-graphite [font-variant-numeric:tabular-nums]">
+                {q.code} P{q.paper ?? 1}V{q.variant} · {q.session} {q.year} · Q{q.question_number}
+              </span>
+              {isMcq && (
+                <span className="rounded border border-line px-2 py-0.5 text-xs font-semibold text-graphite">
+                  Multiple Choice
+                </span>
+              )}
             </div>
 
-            {!revealed && (
-              <div className="flex flex-wrap items-center gap-3 pt-1.5">
-                <button
-                  type="button"
-                  onClick={doReveal}
-                  disabled={revealing}
-                  className="cursor-pointer rounded-lg border-none bg-cobalt px-[26px] py-[15px] font-body text-base font-semibold text-cobalt-ink transition-colors hover:bg-cobalt-press active:translate-y-px focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-cobalt disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {revealing ? "Loading…" : "Show marking scheme"}
-                </button>
-                <button
-                  type="button"
-                  onClick={doNext}
-                  className="cursor-pointer rounded-lg border border-line bg-transparent px-5 py-3.5 font-body text-[15px] font-medium text-ink hover:border-graphite"
-                >
-                  Skip this question
-                </button>
-                <span className="text-[13px] text-graphite">Press Enter to reveal</span>
-                {markingSchemeError && <span className="text-[13px] text-ember">{markingSchemeError}</span>}
+            {isMcq ? (
+              <div className="rounded-xl border border-line bg-surface p-5 shadow-sh2">
+                <div className="mb-3 flex items-baseline justify-between gap-2">
+                  <h2 className="font-display text-[17px] font-semibold">
+                    {revealed ? "Answer check" : "Choose your answer"}
+                  </h2>
+                  {!revealed && <span className="text-xs text-graphite">Press A, B, C, or D</span>}
+                </div>
+
+                <div className="grid grid-cols-4 gap-3 max-[520px]:grid-cols-2">
+                  {MCQ_OPTIONS.map((opt) => {
+                    const isSelected = selectedOption === opt;
+                    const isCorrect = revealed && correctOption === opt;
+                    const isWrongPick = revealed && isSelected && correctOption !== opt;
+
+                    let borderColor = "var(--color-line)";
+                    let bg = "var(--color-paper)";
+                    let color = "var(--color-ink)";
+
+                    if (isCorrect) {
+                      borderColor = "#15803d";
+                      bg = "#15803d";
+                      color = "#ffffff";
+                    } else if (isWrongPick) {
+                      borderColor = "var(--color-ember)";
+                      bg = "var(--color-ember)";
+                      color = "#ffffff";
+                    } else if (isSelected) {
+                      borderColor = "var(--color-cobalt)";
+                      bg = "var(--color-tint)";
+                    }
+
+                    return (
+                      <button
+                        key={opt}
+                        type="button"
+                        disabled={revealed || revealing}
+                        onClick={() => void handleSelectMcq(opt)}
+                        className="flex h-[58px] cursor-pointer items-center justify-center rounded-lg font-display text-xl font-semibold transition-colors hover:border-cobalt disabled:cursor-default"
+                        style={{ border: `2px solid ${borderColor}`, background: bg, color }}
+                      >
+                        {opt}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {markingSchemeError && <p className="mt-3 text-sm text-ember">{markingSchemeError}</p>}
+
+                {!revealed ? (
+                  <div className="mt-4 flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => void doNext()}
+                      className="cursor-pointer rounded-lg border border-line bg-transparent px-4 py-2.5 font-body text-sm font-medium text-ink hover:border-graphite"
+                    >
+                      Skip this question
+                    </button>
+                  </div>
+                ) : (
+                  <div className="mt-5 flex flex-wrap items-center gap-4 border-t border-line pt-4">
+                    <div>
+                      {selectedOption === correctOption ? (
+                        <p className="font-display text-lg font-semibold" style={{ color: "#15803d" }}>
+                          Correct — answer is {correctOption} ({q.marks}/{q.marks})
+                        </p>
+                      ) : (
+                        <p className="font-display text-lg font-semibold text-ember">
+                          Incorrect — you picked {selectedOption}, the right answer is {correctOption} (0/{q.marks})
+                        </p>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void doNext()}
+                      disabled={submitting}
+                      className="ml-auto cursor-pointer rounded-lg border-none bg-cobalt px-[26px] py-[14px] font-body text-base font-semibold text-cobalt-ink transition-colors hover:bg-cobalt-press disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      {submitting ? "Saving…" : i + 1 >= total ? "Finish session" : "Next question"}
+                    </button>
+                  </div>
+                )}
+                {submitError && <p className="mt-2.5 text-[13px] text-ember">{submitError} — you can still continue.</p>}
               </div>
+            ) : (
+              !revealed && (
+                <div className="flex flex-wrap items-center gap-3 pt-1.5">
+                  <button
+                    type="button"
+                    onClick={() => void doReveal()}
+                    disabled={revealing}
+                    className="cursor-pointer rounded-lg border-none bg-cobalt px-[26px] py-[15px] font-body text-base font-semibold text-cobalt-ink transition-colors hover:bg-cobalt-press active:translate-y-px focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-cobalt disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {revealing ? "Loading…" : "Show marking scheme"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void doNext()}
+                    className="cursor-pointer rounded-lg border border-line bg-transparent px-5 py-3.5 font-body text-[15px] font-medium text-ink hover:border-graphite"
+                  >
+                    Skip this question
+                  </button>
+                  <span className="text-[13px] text-graphite">Press Enter to reveal</span>
+                  {markingSchemeError && <span className="text-[13px] text-ember">{markingSchemeError}</span>}
+                </div>
+              )
             )}
           </section>
 
-          {revealed && markingScheme && (
+          {!isMcq && revealed && markingScheme && (
             <section className="min-w-0 animate-rise-in overflow-hidden rounded-xl border border-line bg-surface shadow-sh3">
               <header className="flex items-baseline justify-between gap-4 border-b border-line px-6 pb-4 pt-5">
                 <h2 className="font-display text-[19px] font-semibold">Marking scheme</h2>
                 <span className="text-[13px] text-graphite [font-variant-numeric:tabular-nums]">
-                  {q.code} Paper {q.variant} · {q.session} {q.year}
+                  {q.code} Paper {q.paper ?? 1} V{q.variant} · {q.session} {q.year}
                 </span>
               </header>
 
               <div className="animate-line-in px-6 py-5 [animation-delay:60ms]">
-                <div className="paper-sheet flex aspect-[4/3] items-center justify-center border border-line">
+                <div className="flex aspect-[4/3] items-center justify-center border border-line bg-paper">
                   <img src={markingScheme.url} alt="Marking scheme" className="h-full w-full object-contain" />
                 </div>
               </div>
@@ -264,7 +435,7 @@ export function PracticeSession() {
                     <span className="max-w-[240px] text-sm leading-[1.5] text-graphite">{scoreNote}</span>
                     <button
                       type="button"
-                      onClick={doNext}
+                      onClick={() => void doNext()}
                       disabled={submitting}
                       className="ml-auto cursor-pointer rounded-lg border-none bg-cobalt px-[26px] py-[15px] font-body text-base font-semibold text-cobalt-ink transition-colors hover:bg-cobalt-press focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-cobalt disabled:cursor-not-allowed disabled:opacity-60"
                     >
@@ -279,12 +450,12 @@ export function PracticeSession() {
         </div>
 
         <div className="mt-[34px] flex flex-wrap gap-x-[22px] gap-y-2 border-t border-line pt-[18px]">
-          {KEYS.map((k) => (
+          {keys.map((k) => (
             <span key={k.key} className="flex items-center gap-[7px] text-[13px] text-graphite">
               <kbd className="min-w-5 rounded border border-b-2 border-line px-1.5 py-0.5 text-center font-display text-xs font-semibold text-ink">
                 {k.key}
               </kbd>
-              {k.does}
+              {k.choose}
             </span>
           ))}
         </div>

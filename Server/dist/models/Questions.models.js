@@ -3,11 +3,13 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.Question = exports.TOPICS = void 0;
+exports.Question = exports.MCQ_OPTIONS = exports.QUESTION_TYPES = exports.TOPICS = void 0;
 const mongoose_1 = __importDefault(require("mongoose"));
 const syllabus_js_1 = require("../config/syllabus.js");
 exports.TOPICS = syllabus_js_1.ALL_TOPICS;
 const STATES = ["cropped", "tagged", "reviewed"];
+exports.QUESTION_TYPES = ["structured", "mcq"];
+exports.MCQ_OPTIONS = ["A", "B", "C", "D"];
 const questionModel = new mongoose_1.default.Schema({
     subject: {
         type: String,
@@ -37,6 +39,16 @@ const questionModel = new mongoose_1.default.Schema({
         type: Number,
         required: true,
     },
+    questionType: {
+        type: String,
+        enum: exports.QUESTION_TYPES,
+        default: "structured",
+    },
+    correctOption: {
+        type: String,
+        enum: exports.MCQ_OPTIONS,
+        default: undefined,
+    },
     content: {
         url: { type: String, required: true },
         publicId: { type: String, required: true },
@@ -46,8 +58,8 @@ const questionModel = new mongoose_1.default.Schema({
         required: true,
     },
     marking_scheme: {
-        url: { type: String, required: true },
-        publicId: { type: String, required: true },
+        url: { type: String },
+        publicId: { type: String },
     },
     topic: {
         type: String,

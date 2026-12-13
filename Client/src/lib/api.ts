@@ -194,6 +194,9 @@ export function deleteAccountRequest() {
   return request<{ message: string }>("/me", { method: "DELETE" });
 }
 
+export type QuestionType = "structured" | "mcq";
+export type McqOption = "A" | "B" | "C" | "D";
+
 export interface ApiQuestion {
   _id: string;
   subject: string;
@@ -203,8 +206,10 @@ export interface ApiQuestion {
   session: string;
   variant: number;
   question_number: number;
+  questionType?: QuestionType;
+  correctOption?: McqOption;
   content: { url: string; publicId: string };
-  marking_scheme?: { url: string; publicId: string };
+  marking_scheme?: { url: string; publicId: string } | null;
   text: string;
   topic: string;
   state: string;
@@ -297,10 +302,13 @@ export function getAdminQuestionByIdRequest(id: string) {
 }
 
 export function getMarkingSchemeRequest(questionId: string) {
-  return request<{ message: string; marking_scheme: { url: string; publicId: string }; marks: number }>(
-    `/questions/${questionId}/marking-scheme`,
-    { method: "GET" },
-  );
+  return request<{
+    message: string;
+    questionType?: QuestionType;
+    correctOption?: McqOption;
+    marking_scheme: { url: string; publicId: string } | null;
+    marks: number;
+  }>(`/questions/${questionId}/marking-scheme`, { method: "GET" });
 }
 
 export function createAttemptRequest(body: { question: string; marksScored: number; timeTaken: number }) {

@@ -224,6 +224,9 @@ export function AdminIngestionQueue() {
                   { label: "Year", value: String(q.year) },
                   { label: "Question", value: `Q${q.question_number}` },
                   { label: "Marks", value: String(q.marks) },
+                  ...(q.questionType === "mcq"
+                    ? [{ label: "Correct MCQ", value: q.correctOption ?? "Missing" }]
+                    : []),
                 ].map((f) => (
                   <div
                     key={f.label}

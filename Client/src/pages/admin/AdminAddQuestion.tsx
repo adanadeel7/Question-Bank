@@ -19,6 +19,8 @@ export function AdminAddQuestion() {
   const [year, setYear] = useState(YEARS[YEARS.length - 1]);
   const [questionNumber, setQuestionNumber] = useState("");
   const [marks, setMarks] = useState("");
+  const [questionType, setQuestionType] = useState<"structured" | "mcq">("structured");
+  const [correctOption, setCorrectOption] = useState<"A" | "B" | "C" | "D">("A");
   const [topic, setTopic] = useState(currentPaper.topics[0].value);
   const [text, setText] = useState("");
   const [contentFile, setContentFile] = useState<File | null>(null);
@@ -28,21 +30,34 @@ export function AdminAddQuestion() {
   const [error, setError] = useState("");
   const [justAdded, setJustAdded] = useState<{ questionNumber: string; topic: string } | null>(null);
 
+  function syncTypeForPaper(code: number, pNum: number) {
+    const isMcqPaper = pNum === 1 && (code === 9701 || code === 9702);
+    setQuestionType(isMcqPaper ? "mcq" : "structured");
+    if (isMcqPaper) setMarks("1");
+  }
+
   function handleSubjectChange(nextCode: number) {
     const subj = getSubject(nextCode);
     const firstPaper = subj.papers[0];
     setSubjectCode(nextCode);
     setPaperNum(firstPaper.paper);
     setTopic(firstPaper.topics[0].value);
+    syncTypeForPaper(nextCode, firstPaper.paper);
   }
 
   function handlePaperChange(nextPaper: number) {
     const p = getPaper(subjectCode, nextPaper);
     setPaperNum(nextPaper);
     setTopic(p.topics[0].value);
+    syncTypeForPaper(subjectCode, nextPaper);
   }
 
-  const valid = questionNumber.trim() !== "" && marks.trim() !== "" && text.trim() !== "" && contentFile && schemeFile;
+  const valid =
+    questionNumber.trim() !== "" &&
+    marks.trim() !== "" &&
+    text.trim() !== "" &&
+    Boolean(contentFile) &&
+    (questionType === "mcq" || Boolean(schemeFile));
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -61,10 +76,12 @@ export function AdminAddQuestion() {
     formData.set("year", String(year));
     formData.set("question_number", questionNumber);
     formData.set("marks", marks);
+    formData.set("questionType", questionType);
+    if (questionType === "mcq") formData.set("correctOption", correctOption);
     formData.set("topic", topic);
     formData.set("text", text);
     formData.set("content", contentFile!);
-    formData.set("marking_scheme", schemeFile!);
+    if (schemeFile) formData.set("marking_scheme", schemeFile);
 
     try {
       await createQuestionRequest(formData);
@@ -178,6 +195,36 @@ export function AdminAddQuestion() {
                 className="w-full border border-admin-line bg-white px-2.5 py-2 text-sm font-medium [font-variant-numeric:tabular-nums]"
               />
             </label>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <label className="block">
+              <span className="mb-1 block text-xs font-semibold text-admin-graphite">Question format</span>
+              <select
+                value={questionType}
+                onChange={(e) => setQuestionType(e.target.value as "structured" | "mcq")}
+                className="w-full cursor-pointer border border-admin-line bg-white px-2.5 py-2 text-sm font-medium"
+              >
+                <option value="structured">Structured (with mark scheme image)</option>
+                <option value="mcq">Multiple Choice (A / B / C / D)</option>
+              </select>
+            </label>
+            {questionType === "mcq" && (
+              <label className="block">
+                <span className="mb-1 block text-xs font-semibold text-admin-graphite">Correct answer</span>
+                <select
+                  value={correctOption}
+                  onChange={(e) => setCorrectOption(e.target.value as "A" | "B" | "C" | "D")}
+                  className="w-full cursor-pointer border border-admin-line bg-white px-2.5 py-2 text-sm font-semibold"
+                >
+                  {(["A", "B", "C", "D"] as const).map((opt) => (
+                    <option key={opt} value={opt}>
+                      Option {opt}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
           </div>
 
           <label className="block">

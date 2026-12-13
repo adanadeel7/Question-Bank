@@ -53,6 +53,22 @@ SYLLABUS_TOPICS: dict[tuple[int, int], tuple[str, list[str]]] = {
             "normal-distribution",
         ],
     ),
+    (9702, 1): (
+        "Physics 9702 Paper 1 (AS Multiple Choice)",
+        [
+            "physical-quantities-units",
+            "kinematics-physics",
+            "dynamics",
+            "forces-density-pressure",
+            "work-energy-power",
+            "deformation-of-solids",
+            "waves",
+            "superposition",
+            "electricity",
+            "dc-circuits",
+            "particle-physics",
+        ],
+    ),
     (9702, 2): (
         "Physics 9702 Paper 2 (AS Structured Questions)",
         [

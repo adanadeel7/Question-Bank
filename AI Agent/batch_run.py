@@ -5,9 +5,11 @@ import sys
 import traceback
 from pathlib import Path
 
+from mcq_parser import is_mcq_paper, parse_mcq_answer_key
+from step1_render import parse_cambridge_filename
 from step2_detect import detect_paper
 from step3_crop import crop_from_detections
-from step4_upload import upload_matched_questions
+from step4_upload import upload_matched_questions, upload_mcq_questions
 
 
 def load_uploaded_set(state_file: Path) -> set[str]:
@@ -59,14 +61,20 @@ def run_batch(folder_path: str | Path, model: str = "gemini-3.5-flash-lite") -> 
             else:
                 print(f"  [cache] Using existing {qp_manifest}")
 
-            ms_manifest = out_root / ms.stem / "questions" / "manifest.json"
-            if not ms_manifest.exists():
-                ms_det = detect_paper(ms, model=model)
-                ms_manifest = crop_from_detections(ms_det)
+            meta = parse_cambridge_filename(qp)
+            if meta and is_mcq_paper(meta.code, meta.paper_number):
+                answer_key = parse_mcq_answer_key(ms)
+                print(f"  [mcq] Parsed {len(answer_key)} answers from {ms.name} (0 Gemini calls)")
+                stats = upload_mcq_questions(qp_manifest, answer_key, dry_run=False)
             else:
-                print(f"  [cache] Using existing {ms_manifest}")
+                ms_manifest = out_root / ms.stem / "questions" / "manifest.json"
+                if not ms_manifest.exists():
+                    ms_det = detect_paper(ms, model=model)
+                    ms_manifest = crop_from_detections(ms_det)
+                else:
+                    print(f"  [cache] Using existing {ms_manifest}")
 
-            stats = upload_matched_questions(qp_manifest, ms_manifest, dry_run=False)
+                stats = upload_matched_questions(qp_manifest, ms_manifest, dry_run=False)
             total_uploaded += stats["uploaded"]
 
             if stats["failed"] == 0 and stats["uploaded"] > 0:

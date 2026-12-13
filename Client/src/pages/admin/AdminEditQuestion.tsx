@@ -69,7 +69,7 @@ export function AdminEditQuestion() {
     let cancelled = false;
     getMarkingSchemeRequest(id)
       .then((res) => {
-        if (!cancelled) setSchemeUrl(res.marking_scheme.url);
+        if (!cancelled) setSchemeUrl(res.marking_scheme?.url);
       })
       .catch(() => {});
     return () => {

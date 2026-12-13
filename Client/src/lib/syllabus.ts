@@ -83,6 +83,24 @@ export const SYLLABUS_SUBJECTS: readonly SyllabusSubject[] = [
     name: "Physics",
     papers: [
       {
+        paper: 1,
+        name: "Paper 1 — Multiple Choice",
+        shortName: "Paper 1 (MCQ)",
+        topics: [
+          { value: "physical-quantities-units", label: "Physical quantities and units" },
+          { value: "kinematics-physics", label: "Kinematics" },
+          { value: "dynamics", label: "Dynamics" },
+          { value: "forces-density-pressure", label: "Forces, density and pressure" },
+          { value: "work-energy-power", label: "Work, energy and power" },
+          { value: "deformation-of-solids", label: "Deformation of solids" },
+          { value: "waves", label: "Waves" },
+          { value: "superposition", label: "Superposition" },
+          { value: "electricity", label: "Electricity" },
+          { value: "dc-circuits", label: "D.C. circuits" },
+          { value: "particle-physics", label: "Particle physics" },
+        ],
+      },
+      {
         paper: 2,
         name: "Paper 2 — AS Structured Questions",
         shortName: "Paper 2 (AS)",

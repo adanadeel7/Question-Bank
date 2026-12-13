@@ -28,32 +28,38 @@ async function createQuestionHandler(req: Request, res: Response) {
 
     const contentFile = files?.content?.[0];
     const markingSchemeFile = files?.marking_scheme?.[0];
+    const isMcq = result.data.questionType === "mcq";
 
-    if (!contentFile || !markingSchemeFile) {
+    if (!contentFile || (!isMcq && !markingSchemeFile)) {
       return res.status(400).json({
-        message: "Both content and marking_scheme images are required",
+        message: isMcq
+          ? "Content image is required for MCQ questions"
+          : "Both content and marking_scheme images are required",
       });
     }
 
     if (
       !isAllowedImageBuffer(contentFile.buffer) ||
-      !isAllowedImageBuffer(markingSchemeFile.buffer)
+      (markingSchemeFile && !isAllowedImageBuffer(markingSchemeFile.buffer))
     ) {
       return res.status(400).json({
         message: "Uploaded files must be valid PNG, JPEG, or WebP images",
       });
     }
 
-    const [content, marking_scheme] = await Promise.all([
-      uploadBufferToCloudinary(contentFile.buffer),
-      uploadBufferToCloudinary(markingSchemeFile.buffer),
-    ]);
-    uploadedPublicIds = [content.publicId, marking_scheme.publicId];
+    const content = await uploadBufferToCloudinary(contentFile.buffer);
+    uploadedPublicIds.push(content.publicId);
+
+    let marking_scheme: { url: string; publicId: string } | undefined;
+    if (markingSchemeFile) {
+      marking_scheme = await uploadBufferToCloudinary(markingSchemeFile.buffer);
+      uploadedPublicIds.push(marking_scheme.publicId);
+    }
 
     const question = await Question.create({
       ...result.data,
       content,
-      marking_scheme,
+      ...(marking_scheme ? { marking_scheme } : {}),
       state: "tagged",
     });
 
@@ -125,7 +131,7 @@ async function getQuestionHandler(req: Request, res: Response) {
     }
 
     const questions = await Question.find(filter)
-      .select("-marking_scheme")
+      .select("-marking_scheme -correctOption")
       .sort({ year: -1, variant: 1, question_number: 1 });
 
     return res.status(200).json({
@@ -335,7 +341,9 @@ async function getMarkingSchemeHandler(req: Request, res: Response) {
   try {
     const query =
       req.user?.role === "admin" ? { _id: id } : { _id: id, state: "reviewed" as const };
-    const question = await Question.findOne(query).select("marking_scheme marks");
+    const question = await Question.findOne(query).select(
+      "marking_scheme marks questionType correctOption",
+    );
 
     if (!question) {
       return res.status(404).json({
@@ -345,7 +353,9 @@ async function getMarkingSchemeHandler(req: Request, res: Response) {
 
     return res.status(200).json({
       message: "Marking scheme found",
-      marking_scheme: question.marking_scheme,
+      questionType: question.questionType ?? "structured",
+      correctOption: question.correctOption,
+      marking_scheme: question.marking_scheme ?? null,
       marks: question.marks,
     });
   } catch (error) {
@@ -447,7 +457,9 @@ async function updateQuestionHandler(req: Request, res: Response) {
     if (markingSchemeFile) {
       const newMarkingScheme = await uploadBufferToCloudinary(markingSchemeFile.buffer);
       newlyUploadedPublicIds.push(newMarkingScheme.publicId);
-      oldPublicIdsToDelete.push(existing.marking_scheme.publicId);
+      if (existing.marking_scheme?.publicId) {
+        oldPublicIdsToDelete.push(existing.marking_scheme.publicId);
+      }
       updateData.marking_scheme = newMarkingScheme;
     }
 
@@ -493,10 +505,11 @@ async function deleteQuestionHandler(req: Request, res: Response) {
 
     await Question.findByIdAndDelete(id);
 
-    await Promise.allSettled([
-      deleteFromCloudinary(existing.content.publicId),
-      deleteFromCloudinary(existing.marking_scheme.publicId),
-    ]);
+    const toDelete = [existing.content.publicId];
+    if (existing.marking_scheme?.publicId) {
+      toDelete.push(existing.marking_scheme.publicId);
+    }
+    await Promise.allSettled(toDelete.map((pid) => deleteFromCloudinary(pid)));
 
     return res.status(200).json({
       message: "Question deleted",

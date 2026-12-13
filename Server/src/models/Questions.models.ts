@@ -7,6 +7,12 @@ export type { Topic };
 const STATES = ["cropped", "tagged", "reviewed"] as const;
 type State = (typeof STATES)[number];
 
+export const QUESTION_TYPES = ["structured", "mcq"] as const;
+export type QuestionType = (typeof QUESTION_TYPES)[number];
+
+export const MCQ_OPTIONS = ["A", "B", "C", "D"] as const;
+export type McqOption = (typeof MCQ_OPTIONS)[number];
+
 interface questionInterface {
   subject: string;
   code: number;
@@ -15,12 +21,14 @@ interface questionInterface {
   session: string;
   variant: number;
   question_number: number;
+  questionType: QuestionType;
+  correctOption?: McqOption;
   content: {
     url: string;
     publicId: string;
   };
   text: string;
-  marking_scheme: {
+  marking_scheme?: {
     url: string;
     publicId: string;
   };
@@ -59,6 +67,16 @@ const questionModel = new mongoose.Schema<questionInterface>(
       type: Number,
       required: true,
     },
+    questionType: {
+      type: String,
+      enum: QUESTION_TYPES,
+      default: "structured",
+    },
+    correctOption: {
+      type: String,
+      enum: MCQ_OPTIONS,
+      default: undefined,
+    },
     content: {
       url: { type: String, required: true },
       publicId: { type: String, required: true },
@@ -68,8 +86,8 @@ const questionModel = new mongoose.Schema<questionInterface>(
       required: true,
     },
     marking_scheme: {
-      url: { type: String, required: true },
-      publicId: { type: String, required: true },
+      url: { type: String },
+      publicId: { type: String },
     },
     topic: {
       type: String,

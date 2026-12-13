@@ -30,26 +30,31 @@ async function createQuestionHandler(req, res) {
         const files = req.files;
         const contentFile = files?.content?.[0];
         const markingSchemeFile = files?.marking_scheme?.[0];
-        if (!contentFile || !markingSchemeFile) {
+        const isMcq = result.data.questionType === "mcq";
+        if (!contentFile || (!isMcq && !markingSchemeFile)) {
             return res.status(400).json({
-                message: "Both content and marking_scheme images are required",
+                message: isMcq
+                    ? "Content image is required for MCQ questions"
+                    : "Both content and marking_scheme images are required",
             });
         }
         if (!(0, upload_middleware_js_1.isAllowedImageBuffer)(contentFile.buffer) ||
-            !(0, upload_middleware_js_1.isAllowedImageBuffer)(markingSchemeFile.buffer)) {
+            (markingSchemeFile && !(0, upload_middleware_js_1.isAllowedImageBuffer)(markingSchemeFile.buffer))) {
             return res.status(400).json({
                 message: "Uploaded files must be valid PNG, JPEG, or WebP images",
             });
         }
-        const [content, marking_scheme] = await Promise.all([
-            (0, cloudinaryUpload_js_1.uploadBufferToCloudinary)(contentFile.buffer),
-            (0, cloudinaryUpload_js_1.uploadBufferToCloudinary)(markingSchemeFile.buffer),
-        ]);
-        uploadedPublicIds = [content.publicId, marking_scheme.publicId];
+        const content = await (0, cloudinaryUpload_js_1.uploadBufferToCloudinary)(contentFile.buffer);
+        uploadedPublicIds.push(content.publicId);
+        let marking_scheme;
+        if (markingSchemeFile) {
+            marking_scheme = await (0, cloudinaryUpload_js_1.uploadBufferToCloudinary)(markingSchemeFile.buffer);
+            uploadedPublicIds.push(marking_scheme.publicId);
+        }
         const question = await Questions_models_js_1.Question.create({
             ...result.data,
             content,
-            marking_scheme,
+            ...(marking_scheme ? { marking_scheme } : {}),
             state: "tagged",
         });
         return res.status(201).json({
@@ -113,7 +118,7 @@ async function getQuestionHandler(req, res) {
             filter._id = { $nin: attemptedIds };
         }
         const questions = await Questions_models_js_1.Question.find(filter)
-            .select("-marking_scheme")
+            .select("-marking_scheme -correctOption")
             .sort({ year: -1, variant: 1, question_number: 1 });
         return res.status(200).json({
             message: "Questions found",
@@ -305,7 +310,7 @@ async function getMarkingSchemeHandler(req, res) {
     }
     try {
         const query = req.user?.role === "admin" ? { _id: id } : { _id: id, state: "reviewed" };
-        const question = await Questions_models_js_1.Question.findOne(query).select("marking_scheme marks");
+        const question = await Questions_models_js_1.Question.findOne(query).select("marking_scheme marks questionType correctOption");
         if (!question) {
             return res.status(404).json({
                 message: "Question not found",
@@ -313,7 +318,9 @@ async function getMarkingSchemeHandler(req, res) {
         }
         return res.status(200).json({
             message: "Marking scheme found",
-            marking_scheme: question.marking_scheme,
+            questionType: question.questionType ?? "structured",
+            correctOption: question.correctOption,
+            marking_scheme: question.marking_scheme ?? null,
             marks: question.marks,
         });
     }
@@ -392,7 +399,9 @@ async function updateQuestionHandler(req, res) {
         if (markingSchemeFile) {
             const newMarkingScheme = await (0, cloudinaryUpload_js_1.uploadBufferToCloudinary)(markingSchemeFile.buffer);
             newlyUploadedPublicIds.push(newMarkingScheme.publicId);
-            oldPublicIdsToDelete.push(existing.marking_scheme.publicId);
+            if (existing.marking_scheme?.publicId) {
+                oldPublicIdsToDelete.push(existing.marking_scheme.publicId);
+            }
             updateData.marking_scheme = newMarkingScheme;
         }
         const question = await Questions_models_js_1.Question.findByIdAndUpdate(id, updateData, { returnDocument: "after" });
@@ -430,10 +439,11 @@ async function deleteQuestionHandler(req, res) {
             });
         }
         await Questions_models_js_1.Question.findByIdAndDelete(id);
-        await Promise.allSettled([
-            (0, cloudinaryUpload_js_1.deleteFromCloudinary)(existing.content.publicId),
-            (0, cloudinaryUpload_js_1.deleteFromCloudinary)(existing.marking_scheme.publicId),
-        ]);
+        const toDelete = [existing.content.publicId];
+        if (existing.marking_scheme?.publicId) {
+            toDelete.push(existing.marking_scheme.publicId);
+        }
+        await Promise.allSettled(toDelete.map((pid) => (0, cloudinaryUpload_js_1.deleteFromCloudinary)(pid)));
         return res.status(200).json({
             message: "Question deleted",
         });

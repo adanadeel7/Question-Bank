@@ -20,9 +20,11 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
+from mcq_parser import is_mcq_paper, parse_mcq_answer_key
+from step1_render import parse_cambridge_filename
 from step2_detect import detect_paper
 from step3_crop import crop_from_detections
-from step4_upload import upload_matched_questions
+from step4_upload import upload_matched_questions, upload_mcq_questions
 
 
 def main() -> None:
@@ -38,6 +40,20 @@ def main() -> None:
     print("=== Question Paper: Render + Detect + Crop ===")
     qp_detections = detect_paper(args.qp_pdf, model=args.model, max_pages=args.max_pages)
     qp_manifest = crop_from_detections(qp_detections)
+
+    meta = parse_cambridge_filename(Path(args.qp_pdf))
+    mcq_mode = bool(meta and is_mcq_paper(meta.code, meta.paper_number))
+
+    if mcq_mode:
+        if args.upload:
+            if not args.ms_pdf:
+                raise SystemExit("Error: --upload for MCQ papers requires --ms <ms.pdf> to parse the A/B/C/D answer key.")
+            print("\n=== Parsing Paper 1 MCQ Answer Key (0 Gemini calls) ===")
+            answer_key = parse_mcq_answer_key(args.ms_pdf)
+            print(f"Parsed {len(answer_key)} answers from {Path(args.ms_pdf).name}")
+            print("\n=== Uploading MCQ Drafts to Admin Ingestion Queue ===")
+            upload_mcq_questions(qp_manifest, answer_key, dry_run=args.dry_run)
+        return
 
     ms_manifest: Path | None = None
     if args.ms_pdf:

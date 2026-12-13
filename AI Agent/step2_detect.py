@@ -127,7 +127,7 @@ def detect_page(
                     response_mime_type="application/json",
                     response_schema=response_schema,
                     temperature=temp,
-                    max_output_tokens=2048,
+                    max_output_tokens=8192 if paper_type == "ms" else 2048,
                 ),
             )
             return response_schema.model_validate_json(response.text)

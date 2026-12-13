@@ -122,6 +122,85 @@ def upload_matched_questions(
     return {"uploaded": uploaded, "skipped": skipped, "failed": failed}
 
 
+def upload_mcq_questions(
+    qp_manifest_path: str | Path,
+    answer_key: dict[int, str],
+    dry_run: bool = False,
+) -> dict[str, int]:
+    """Upload Paper 1 MCQ crops with their parsed A/B/C/D correctOption to /admin/questions."""
+    load_agent_env()
+
+    qp_data = json.loads(Path(qp_manifest_path).read_text(encoding="utf-8"))
+    meta = qp_data.get("metadata")
+    if not meta:
+        raise ValueError("QP manifest is missing parsed Cambridge metadata.")
+
+    api_url = os.getenv("API_URL", "http://localhost:8000").rstrip("/")
+    token: str | None = None
+    if not dry_run:
+        email = os.getenv("ADMIN_EMAIL")
+        password = os.getenv("ADMIN_PASSWORD")
+        if not email or not password:
+            raise RuntimeError("ADMIN_EMAIL and ADMIN_PASSWORD must be set in AI Agent/.env")
+        token = login_as_admin(api_url, email, password)
+
+    uploaded = 0
+    skipped = 0
+    failed = 0
+
+    for q in qp_data["questions"]:
+        qnum = int(q["question_number"])
+        correct = answer_key.get(qnum)
+        if not correct:
+            print(f"  [SKIP] Q{qnum}: no MCQ answer key entry found.")
+            skipped += 1
+            continue
+
+        qp_img_path = Path(q["image_path"])
+        form_fields = {
+            "subject": str(meta["subject"]),
+            "code": str(meta["code"]),
+            "paper": str(meta.get("paper_number", 1)),
+            "year": str(meta["year"]),
+            "session": str(meta["session"]),
+            "variant": str(meta["variant"]),
+            "question_number": str(qnum),
+            "questionType": "mcq",
+            "correctOption": correct,
+            "topic": str(q["topic"]),
+            "marks": "1",
+            "text": str(q["text"]),
+        }
+
+        if dry_run:
+            print(
+                f"  [DRY-RUN MCQ] Q{qnum}: {form_fields['code']} P{form_fields['paper']}V{form_fields['variant']} "
+                f"{form_fields['session']} {form_fields['year']} | {form_fields['topic']} | Answer={correct} | {qp_img_path.name}"
+            )
+            uploaded += 1
+            continue
+
+        with qp_img_path.open("rb") as qp_file:
+            resp = requests.post(
+                f"{api_url}/admin/questions",
+                headers={"Authorization": f"Bearer {token}"},
+                data=form_fields,
+                files={"content": (qp_img_path.name, qp_file, "image/png")},
+                timeout=60,
+            )
+
+        if resp.status_code == 201:
+            created_id = resp.json().get("question", {}).get("_id", "?")
+            print(f"  [OK MCQ] Q{qnum} uploaded (id={created_id}, answer={correct}, state=tagged)")
+            uploaded += 1
+        else:
+            print(f"  [FAIL MCQ] Q{qnum} ({resp.status_code}): {resp.text}")
+            failed += 1
+
+    print(f"\nSummary (MCQ): {uploaded} uploaded, {skipped} skipped, {failed} failed.")
+    return {"uploaded": uploaded, "skipped": skipped, "failed": failed}
+
+
 if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     is_dry_run = "--dry-run" in sys.argv[1:]
