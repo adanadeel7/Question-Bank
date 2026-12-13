@@ -34,7 +34,7 @@ function hashToken(token: string): string {
 }
 
 function getRefreshCookieOptions() {
-  const isProd = process.env.NODE_ENV === "production";
+  const isProd = process.env.NODE_ENV === "production" || Boolean(process.env.RENDER);
   const sameSiteEnv = process.env.COOKIE_SAME_SITE as "lax" | "none" | "strict" | undefined;
   // Cross-site deploys (e.g. Vercel/Netlify frontend + Render backend) require SameSite=None + Secure
   const sameSite = sameSiteEnv ?? (isProd ? "none" : "lax");
@@ -44,6 +44,23 @@ function getRefreshCookieOptions() {
     sameSite,
     path: "/",
   };
+}
+
+// Short-lived single-use OAuth exchange codes (60s TTL) so Google sign-in works
+// even in browsers that block cross-site third-party cookies on /auth/refresh.
+const oauthExchangeCodes = new Map<string, { userId: string; expiresAt: number }>();
+
+function issueOAuthExchangeCode(userId: string): string {
+  const now = Date.now();
+  for (const [key, entry] of oauthExchangeCodes.entries()) {
+    if (entry.expiresAt <= now) oauthExchangeCodes.delete(key);
+  }
+  const rawCode = crypto.randomBytes(32).toString("hex");
+  oauthExchangeCodes.set(hashToken(rawCode), {
+    userId,
+    expiresAt: now + 60 * 1000,
+  });
+  return rawCode;
 }
 
 function formatUser(user: {
@@ -612,7 +629,7 @@ async function googleAuthCallback(req: Request, res: Response) {
       }
     }
 
-    // 4. Issue rotated refresh token cookie (frontend AuthContext fetches accessToken via /auth/refresh)
+    // 4. Issue rotated refresh token cookie AND a 60s single-use exchange code
     const refreshToken = createRefreshToken(user.id, Number(user.tokenVersion), user.role);
     user.refreshTokenHash = hashToken(refreshToken);
     await user.save();
@@ -623,10 +640,54 @@ async function googleAuthCallback(req: Request, res: Response) {
     });
 
     const destination = isNewUser || !user.onboardingCompleted ? "/onboarding" : "/dashboard";
-    return res.redirect(`${frontendUrl}${destination}`);
+    const exchangeCode = issueOAuthExchangeCode(user.id);
+    return res.redirect(
+      `${frontendUrl}/auth/google-callback?code=${encodeURIComponent(exchangeCode)}&next=${encodeURIComponent(destination)}`,
+    );
   } catch (error) {
     console.error("Google OAuth callback error:", error);
     return redirectWithError("Google sign-in failed. Please try again.");
+  }
+}
+
+async function googleExchangeHandler(req: Request, res: Response) {
+  const code = typeof req.body?.code === "string" ? req.body.code : "";
+  if (!code) {
+    return res.status(400).json({ message: "Missing OAuth exchange code" });
+  }
+
+  const codeHash = hashToken(code);
+  const entry = oauthExchangeCodes.get(codeHash);
+  oauthExchangeCodes.delete(codeHash); // single-use
+
+  if (!entry || entry.expiresAt <= Date.now()) {
+    return res.status(401).json({ message: "OAuth sign-in code expired. Please try again." });
+  }
+
+  try {
+    const user = await User.findById(entry.userId);
+    if (!user) {
+      return res.status(401).json({ message: "User not found" });
+    }
+
+    const accessToken = createAccessToken(user.id, Number(user.tokenVersion), user.role);
+    const refreshToken = createRefreshToken(user.id, Number(user.tokenVersion), user.role);
+    user.refreshTokenHash = hashToken(refreshToken);
+    await user.save();
+
+    res.cookie("refreshToken", refreshToken, {
+      ...getRefreshCookieOptions(),
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+    });
+
+    return res.status(200).json({
+      message: "Google login success",
+      accessToken,
+      user: formatUser(user),
+    });
+  } catch (error) {
+    console.error("Google exchange error:", error);
+    return res.status(500).json({ message: "Internal Error" });
   }
 }
 
@@ -642,6 +703,7 @@ export {
   meHandler,
   googleAuthStartHandler,
   googleAuthCallback,
+  googleExchangeHandler,
   getRefreshCookieOptions,
   formatUser,
 };

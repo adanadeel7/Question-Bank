@@ -5,6 +5,7 @@ import { Login } from "./pages/auth/Login";
 import { Signup } from "./pages/auth/Signup";
 import { VerifyEmail } from "./pages/auth/VerifyEmail";
 import { ResetPassword } from "./pages/auth/ResetPassword";
+import { GoogleCallback } from "./pages/auth/GoogleCallback";
 import { Onboarding } from "./pages/onboarding/Onboarding";
 import { Dashboard } from "./pages/Dashboard";
 import { PracticeSession } from "./pages/PracticeSession";
@@ -30,6 +31,7 @@ function App() {
       <Route path="/signup" element={<Signup />} />
       <Route path="/auth/verify-email" element={<VerifyEmail />} />
       <Route path="/auth/reset-password" element={<ResetPassword />} />
+      <Route path="/auth/google-callback" element={<GoogleCallback />} />
       <Route
         path="/onboarding"
         element={

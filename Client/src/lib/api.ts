@@ -124,10 +124,25 @@ export function loginRequest(body: { email: string; password: string }) {
   });
 }
 
+let initialRefreshInFlight: Promise<{ message: string; accessToken: string; user: ApiUser }> | null = null;
+
 export function refreshRequest() {
+  if (!initialRefreshInFlight) {
+    initialRefreshInFlight = request<{ message: string; accessToken: string; user: ApiUser }>(
+      "/auth/refresh",
+      { method: "POST" },
+      false,
+    ).finally(() => {
+      initialRefreshInFlight = null;
+    });
+  }
+  return initialRefreshInFlight;
+}
+
+export function exchangeGoogleCodeRequest(code: string) {
   return request<{ message: string; accessToken: string; user: ApiUser }>(
-    "/auth/refresh",
-    { method: "POST" },
+    "/auth/google/exchange",
+    { method: "POST", body: JSON.stringify({ code }) },
     false,
   );
 }

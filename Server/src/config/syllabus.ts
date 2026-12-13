@@ -127,6 +127,26 @@ export const SYLLABUS_SUBJECTS: readonly SyllabusSubject[] = [
     name: "Chemistry",
     papers: [
       {
+        paper: 1,
+        name: "Paper 1 — Multiple Choice",
+        shortName: "Paper 1 (MCQ)",
+        topics: [
+          { value: "atomic-structure", label: "Atomic structure" },
+          { value: "atoms-molecules-stoichiometry", label: "Atoms, molecules & stoichiometry" },
+          { value: "chemical-bonding", label: "Chemical bonding" },
+          { value: "states-of-matter", label: "States of matter" },
+          { value: "chemical-energetics", label: "Chemical energetics" },
+          { value: "electrochemistry", label: "Electrochemistry" },
+          { value: "equilibria", label: "Equilibria" },
+          { value: "reaction-kinetics", label: "Reaction kinetics" },
+          { value: "periodicity", label: "The Periodic Table: periodicity" },
+          { value: "group-2", label: "Group 2" },
+          { value: "group-17", label: "Group 17" },
+          { value: "nitrogen-sulfur", label: "Nitrogen and sulfur" },
+          { value: "organic-chemistry-as", label: "AS Organic chemistry" },
+        ],
+      },
+      {
         paper: 2,
         name: "Paper 2 — AS Structured Questions",
         shortName: "Paper 2 (AS)",
@@ -196,8 +216,8 @@ export const SYLLABUS_SUBJECTS: readonly SyllabusSubject[] = [
   },
 ] as const;
 
-export const ALL_TOPICS = SYLLABUS_SUBJECTS.flatMap((s) =>
-  s.papers.flatMap((p) => p.topics.map((t) => t.value)),
+export const ALL_TOPICS = Array.from(
+  new Set(SYLLABUS_SUBJECTS.flatMap((s) => s.papers.flatMap((p) => p.topics.map((t) => t.value)))),
 ) as [string, ...string[]];
 
 export type Topic = string;

@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import {
   ApiError,
   deleteAccountRequest,
+  exchangeGoogleCodeRequest,
   loginRequest,
   logoutRequest,
   refreshRequest,
@@ -17,6 +18,7 @@ interface AuthContextValue {
   accessToken: string | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
+  completeGoogleLogin: (code: string) => Promise<void>;
   register: (name: string, email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   updateProfile: (body: {
@@ -47,6 +49,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
     });
 
+    if (window.location.pathname === "/auth/google-callback") {
+      setLoading(false);
+      return;
+    }
+
     refreshRequest()
       .then((data) => {
         setUser(data.user);
@@ -65,6 +72,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function login(email: string, password: string) {
     const data = await loginRequest({ email, password });
+    setUser(data.user);
+    setAccessToken(data.accessToken);
+    setApiAccessToken(data.accessToken);
+  }
+
+  async function completeGoogleLogin(code: string) {
+    const data = await exchangeGoogleCodeRequest(code);
     setUser(data.user);
     setAccessToken(data.accessToken);
     setApiAccessToken(data.accessToken);
@@ -101,7 +115,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, accessToken, loading, login, register, logout, updateProfile, deleteAccount }}
+      value={{ user, accessToken, loading, login, completeGoogleLogin, register, logout, updateProfile, deleteAccount }}
     >
       {children}
     </AuthContext.Provider>

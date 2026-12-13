@@ -12,6 +12,7 @@ import {
   meHandler,
   googleAuthStartHandler,
   googleAuthCallback,
+  googleExchangeHandler,
 } from "../controller/auth.controllers.js";
 import { protect } from "../middlewares/auth.middleware.js";
 
@@ -39,5 +40,6 @@ authRouter.post("/reset-password", createStrictAuthLimiter(), resetPasswordHandl
 authRouter.get("/me", protect, meHandler);
 authRouter.get("/google", googleAuthStartHandler);
 authRouter.get("/google/callback", googleAuthCallback);
+authRouter.post("/google/exchange", googleExchangeHandler);
 
 export default authRouter;
