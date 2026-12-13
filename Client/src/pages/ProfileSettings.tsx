@@ -2,12 +2,14 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { NavRail } from "../components/NavRail";
 import { useAuth } from "../context/AuthContext";
+import { useTheme, type ThemePreference } from "../context/ThemeContext";
 import { forgotPasswordRequest } from "../lib/api";
 
 const SESSIONS = ["May/June 2026", "Oct/Nov 2026", "Feb/Mar 2026", "Not sure yet"];
 
 export function ProfileSettings() {
   const { user, logout, updateProfile, deleteAccount } = useAuth();
+  const { preference, setPreference } = useTheme();
   const navigate = useNavigate();
   const [session, setSession] = useState(user?.examSession ?? "May/June 2026");
   const [saved, setSaved] = useState(false);
@@ -122,24 +124,36 @@ export function ProfileSettings() {
               <h2 className="mb-1 font-display text-[19px] font-semibold">Appearance</h2>
               <p className="mb-3.5 text-sm text-graphite">Theme applies across the app on this device.</p>
               <div className="inline-flex overflow-hidden rounded-lg border border-line">
-                {[
-                  { name: "Light", off: false, title: "Light theme" },
-                  { name: "Dark", off: true, title: "Dark theme is being rebuilt" },
-                  { name: "System", off: true, title: "Follows your device, once dark is back" },
-                ].map((t) => (
-                  <button
-                    key={t.name}
-                    type="button"
-                    disabled={t.off}
-                    title={t.title}
-                    className="border-r border-line px-[18px] py-2.5 font-body text-sm font-medium last:border-r-0 disabled:cursor-not-allowed"
-                    style={{ background: !t.off ? "var(--color-ink)" : "transparent", color: !t.off ? "var(--color-paper)" : "var(--color-ink)", opacity: t.off ? 0.45 : 1 }}
-                  >
-                    {t.name}
-                  </button>
-                ))}
+                {(
+                  [
+                    { value: "light", name: "Light" },
+                    { value: "dark", name: "Dark" },
+                    { value: "system", name: "System" },
+                  ] as const
+                ).map((t: { value: ThemePreference; name: string }) => {
+                  const on = preference === t.value;
+                  return (
+                    <button
+                      key={t.value}
+                      type="button"
+                      onClick={() => {
+                        setPreference(t.value);
+                        flashSaved();
+                      }}
+                      className="cursor-pointer border-r border-line px-[18px] py-2.5 font-body text-sm font-medium transition-colors last:border-r-0"
+                      style={{
+                        background: on ? "var(--color-ink)" : "transparent",
+                        color: on ? "var(--color-paper)" : "var(--color-ink)",
+                      }}
+                    >
+                      {t.name}
+                    </button>
+                  );
+                })}
               </div>
-              <p className="mt-2.5 text-[13px] text-graphite">Dark is being rebuilt to hold up next to scanned papers. It will come back here when it is ready.</p>
+              <p className="mt-2.5 text-[13px] text-graphite">
+                Scanned past-paper sheets stay on a softened paper card in dark mode so diagrams and equations stay crisp.
+              </p>
             </section>
 
             <section id="account">

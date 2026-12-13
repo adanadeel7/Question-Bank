@@ -79,6 +79,7 @@ def upload_matched_questions(
         form_fields = {
             "subject": str(meta["subject"]),
             "code": str(meta["code"]),
+            "paper": str(meta.get("paper_number", 1)),
             "year": str(meta["year"]),
             "session": str(meta["session"]),
             "variant": str(meta["variant"]),

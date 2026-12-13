@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AuthLayout } from "../../components/AuthLayout";
 import { useAuth } from "../../context/AuthContext";
-import { getPublicCatalogRequest } from "../../lib/api";
+import { getPublicCatalogRequest, type PublicCatalogResponse } from "../../lib/api";
+import { SYLLABUS_SUBJECTS } from "../../lib/syllabus";
 
 const SESSIONS = [
   { name: "May/June 2026", detail: "The main session. Most students sit this one." },
@@ -19,30 +20,33 @@ export function Onboarding() {
   const [step, setStep] = useState<Step>("subjects");
   const [subjects, setSubjects] = useState<string[]>(user?.subjects?.length ? user.subjects : ["9709"]);
   const [session, setSession] = useState<string | null>(user?.examSession ?? null);
-  const [mathCount, setMathCount] = useState<number | null>(null);
+  const [catalog, setCatalog] = useState<PublicCatalogResponse | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
     getPublicCatalogRequest()
-      .then((data) => setMathCount(data.totalQuestions))
-      .catch(() => setMathCount(0));
+      .then((data) => setCatalog(data))
+      .catch(() => setCatalog({ totalQuestions: 0, topics: [], sampleQuestion: null }));
   }, []);
 
-  const subjectList = [
-    {
-      code: "9709",
-      name: "Mathematics 9709",
+  const subjectList = SYLLABUS_SUBJECTS.map((subj) => {
+    const live = catalog?.subjects?.find((s) => s.code === subj.code);
+    const count = live?.count ?? 0;
+    const papersStr = subj.papers.map((p) => `P${p.paper}`).join(", ");
+    return {
+      code: String(subj.code),
+      name: `${subj.name} ${subj.code}`,
       detail:
-        mathCount === null
+        catalog === null
           ? "Loading live count…"
-          : `${mathCount.toLocaleString("en-GB")} reviewed questions, Paper 1`,
-      count: mathCount ?? 0,
+          : count > 0
+            ? `${count.toLocaleString("en-GB")} reviewed questions (${papersStr})`
+            : `Components ${papersStr} — questions being added`,
+      count,
       available: true,
-    },
-    { code: "9702", name: "Physics 9702", detail: "In review — coming soon", count: 0, available: false },
-    { code: "9701", name: "Chemistry 9701", detail: "In review — coming soon", count: 0, available: false },
-  ];
+    };
+  });
 
   function toggleSubject(code: string) {
     setSubjects((prev) => (prev.includes(code) ? prev.filter((s) => s !== code) : [...prev, code]));

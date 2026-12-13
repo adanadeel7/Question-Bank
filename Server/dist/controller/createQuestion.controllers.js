@@ -10,6 +10,7 @@ exports.reviewQuestionHandler = reviewQuestionHandler;
 exports.updateQuestionHandler = updateQuestionHandler;
 exports.deleteQuestionHandler = deleteQuestionHandler;
 const Questions_models_js_1 = require("../models/Questions.models.js");
+const syllabus_js_1 = require("../config/syllabus.js");
 const Attempt_models_js_1 = require("../models/Attempt.models.js");
 const createQuestion_schema_js_1 = require("./createQuestion.schema.js");
 const cloudinaryUpload_js_1 = require("../config/cloudinaryUpload.js");
@@ -74,9 +75,20 @@ async function getQuestionHandler(req, res) {
             errors: result.error.flatten(),
         });
     }
-    const { topics, sessions, variants, from, to, unseen } = result.data;
+    const { code, paper, topics, sessions, variants, from, to, unseen } = result.data;
     // Students only ever see reviewed questions
     const filter = { state: "reviewed" };
+    if (code !== undefined) {
+        filter.code = code;
+    }
+    if (paper !== undefined) {
+        if (paper === 1) {
+            filter.$or = [{ paper: 1 }, { paper: { $exists: false } }];
+        }
+        else {
+            filter.paper = paper;
+        }
+    }
     if (topics.length > 0) {
         filter.topic = { $in: topics };
     }
@@ -123,10 +135,21 @@ async function getAdminQuestionsHandler(req, res) {
             errors: result.error.flatten(),
         });
     }
-    const { topics, sessions, variants, from, to, state } = result.data;
+    const { code, paper, topics, sessions, variants, from, to, state } = result.data;
     const filter = {};
     if (state) {
         filter.state = state;
+    }
+    if (code !== undefined) {
+        filter.code = code;
+    }
+    if (paper !== undefined) {
+        if (paper === 1) {
+            filter.$or = [{ paper: 1 }, { paper: { $exists: false } }];
+        }
+        else {
+            filter.paper = paper;
+        }
     }
     if (topics.length > 0) {
         filter.topic = { $in: topics };
@@ -180,7 +203,11 @@ async function getPublicCatalogHandler(_req, res) {
                 { $match: { state: "reviewed" } },
                 {
                     $group: {
-                        _id: "$topic",
+                        _id: {
+                            code: "$code",
+                            paper: { $ifNull: ["$paper", 1] },
+                            topic: "$topic",
+                        },
                         count: { $sum: 1 },
                         minYear: { $min: "$year" },
                         maxYear: { $max: "$year" },
@@ -189,11 +216,66 @@ async function getPublicCatalogHandler(_req, res) {
             ]),
             Questions_models_js_1.Question.findOne({ state: "reviewed" })
                 .sort({ year: -1, createdAt: -1 })
-                .select("subject code year session variant question_number topic marks text content marking_scheme"),
+                .select("subject code paper year session variant question_number topic marks text content marking_scheme")
+                .lean(),
         ]);
-        const aggMap = new Map(topicAgg.map((row) => [row._id, row]));
+        const key = (code, paper, topic) => `${code}:${paper}:${topic}`;
+        const byKey = new Map(topicAgg.map((r) => [key(r._id.code, r._id.paper, r._id.topic), r]));
+        const byTopic = new Map();
+        for (const row of topicAgg) {
+            const existing = byTopic.get(row._id.topic);
+            if (!existing) {
+                byTopic.set(row._id.topic, {
+                    count: row.count,
+                    minYear: row.minYear,
+                    maxYear: row.maxYear,
+                });
+            }
+            else {
+                existing.count += row.count;
+                existing.minYear = existing.minYear === null ? row.minYear : Math.min(existing.minYear, row.minYear);
+                existing.maxYear = existing.maxYear === null ? row.maxYear : Math.max(existing.maxYear, row.maxYear);
+            }
+        }
+        const subjects = syllabus_js_1.SYLLABUS_SUBJECTS.map((subj) => {
+            const papers = subj.papers.map((p) => {
+                const paperTopics = p.topics.map((t) => {
+                    const hit = byKey.get(key(subj.code, p.paper, t.value));
+                    return {
+                        slug: t.value,
+                        label: t.label,
+                        count: hit?.count ?? 0,
+                        minYear: hit?.minYear ?? null,
+                        maxYear: hit?.maxYear ?? null,
+                    };
+                });
+                const paperCount = paperTopics.reduce((sum, t) => sum + t.count, 0);
+                const mins = paperTopics.map((t) => t.minYear).filter((y) => y !== null);
+                const maxs = paperTopics.map((t) => t.maxYear).filter((y) => y !== null);
+                return {
+                    paper: p.paper,
+                    name: p.name,
+                    shortName: p.shortName,
+                    count: paperCount,
+                    minYear: mins.length ? Math.min(...mins) : null,
+                    maxYear: maxs.length ? Math.max(...maxs) : null,
+                    topics: paperTopics,
+                };
+            });
+            const subjCount = papers.reduce((sum, p) => sum + p.count, 0);
+            const mins = papers.map((p) => p.minYear).filter((y) => y !== null);
+            const maxs = papers.map((p) => p.maxYear).filter((y) => y !== null);
+            return {
+                code: subj.code,
+                name: subj.name,
+                count: subjCount,
+                minYear: mins.length ? Math.min(...mins) : null,
+                maxYear: maxs.length ? Math.max(...maxs) : null,
+                papers,
+            };
+        });
         const topics = Questions_models_js_1.TOPICS.map((slug) => {
-            const row = aggMap.get(slug);
+            const row = byTopic.get(slug);
             return {
                 slug,
                 count: row?.count ?? 0,
@@ -201,9 +283,10 @@ async function getPublicCatalogHandler(_req, res) {
                 maxYear: row?.maxYear ?? null,
             };
         });
-        const totalQuestions = topics.reduce((sum, t) => sum + t.count, 0);
+        const totalQuestions = subjects.reduce((sum, s) => sum + s.count, 0);
         return res.status(200).json({
             totalQuestions,
+            subjects,
             topics,
             sampleQuestion: sampleQuestion ?? null,
         });

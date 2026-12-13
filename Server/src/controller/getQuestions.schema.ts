@@ -13,17 +13,20 @@ const variantList = multiSelect.pipe(
 
 const topicList = multiSelect.pipe(z.array(z.enum(TOPICS)));
 
-const optionalYear = z.preprocess(
-  (v) => (v === "" || v === undefined ? undefined : v),
-  z.coerce.number().int().min(1990).max(2100).optional(),
-);
+const optionalInt = (min: number, max: number) =>
+  z.preprocess(
+    (v) => (v === "" || v === undefined ? undefined : v),
+    z.coerce.number().int().min(min).max(max).optional(),
+  );
 
 const getQuestionsSchema = z.object({
+  code: optionalInt(1000, 9999),
+  paper: optionalInt(1, 9),
   topics: topicList,
   sessions: multiSelect,
   variants: variantList,
-  from: optionalYear,
-  to: optionalYear,
+  from: optionalInt(1990, 2100),
+  to: optionalInt(1990, 2100),
   unseen: z
     .enum(["true", "false"])
     .optional()

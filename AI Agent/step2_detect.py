@@ -11,72 +11,55 @@ from dotenv import load_dotenv
 from google import genai
 from google.genai import types
 from PIL import Image
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, create_model
 
 from step1_render import RenderedPage, render_pdf_to_pages
-
-TopicSlug = Literal[
-    "quadratics",
-    "functions",
-    "coordinate-geometry",
-    "circular-measure",
-    "trigonometry",
-    "series",
-    "differentiation",
-    "integration",
-]
+from syllabus import get_component_syllabus
 
 
-class DetectedQuestionRegion(BaseModel):
-    question_number: int = Field(
-        description="The main exam question number (e.g. 1, 2, 3... NOT sub-parts like (a) or (i))."
-    )
-    is_continuation: bool = Field(
-        description="True if this region is a continuation of a question started on a previous page."
-    )
-    ymin: int = Field(ge=0, le=1000, description="Top edge of the question (0 to 1000).")
-    xmin: int = Field(ge=0, le=1000, description="Left edge of the question (0 to 1000).")
-    ymax: int = Field(ge=0, le=1000, description="Bottom edge of the question (0 to 1000), EXCLUDING blank dotted answer lines below the question.")
-    xmax: int = Field(ge=0, le=1000, description="Right edge of the question (0 to 1000), INCLUDING the [marks] bracket on the right.")
-    marks_on_this_page: int = Field(
-        ge=0,
-        description="Sum of marks shown in square brackets like [3] or [4] inside this region on this page.",
-    )
-    topic: TopicSlug = Field(
-        description="Primary Cambridge 9709 Paper 1 syllabus topic for this question."
-    )
-    extracted_text: str = Field(
-        description="Short plain-ASCII summary of the question stem (max 200 characters, NO special Unicode or LaTeX symbols)."
+def build_detection_models(allowed_topics: list[str]) -> type[BaseModel]:
+    """Dynamically construct a Pydantic schema locked to this component's exact topic enum."""
+    topic_literal = Literal[tuple(allowed_topics)]  # type: ignore[valid-type]
+
+    region_model = create_model(
+        "DetectedQuestionRegion",
+        question_number=(int, Field(description="The main exam question number (e.g. 1, 2, 3... NOT sub-parts like (a) or (i)).")),
+        is_continuation=(bool, Field(description="True if this region is a continuation of a question started on a previous page.")),
+        ymin=(int, Field(ge=0, le=1000, description="Top edge of the question (0 to 1000).")),
+        xmin=(int, Field(ge=0, le=1000, description="Left edge of the question (0 to 1000).")),
+        ymax=(int, Field(ge=0, le=1000, description="Bottom edge of the question (0 to 1000), EXCLUDING blank dotted answer lines below the question.")),
+        xmax=(int, Field(ge=0, le=1000, description="Right edge of the question (0 to 1000), INCLUDING the [marks] bracket on the right.")),
+        marks_on_this_page=(int, Field(ge=0, description="Sum of marks shown in square brackets like [3] or [4] inside this region on this page.")),
+        topic=(topic_literal, Field(description="Primary syllabus topic for this question from the allowed enum.")),
+        extracted_text=(str, Field(description="Short plain-ASCII summary of the question stem (max 200 characters, NO special Unicode or LaTeX symbols).")),
     )
 
-
-class PageDetectionResult(BaseModel):
-    has_questions: bool = Field(
-        description="False if the page has no exam questions (e.g. only blank answer lines or instructions)."
+    page_model = create_model(
+        "PageDetectionResult",
+        has_questions=(bool, Field(description="False if the page has no exam questions (e.g. only blank answer lines or instructions).")),
+        regions=(list[region_model], Field(default_factory=list, description="All question regions on this page in top-to-bottom order.")),  # type: ignore[valid-type]
     )
-    regions: list[DetectedQuestionRegion] = Field(
-        default_factory=list,
-        description="All question regions on this page in top-to-bottom order.",
-    )
+    return page_model
 
 
-SYSTEM_PROMPT = """You are an expert Cambridge A-Level Mathematics (9709 Paper 1) exam parser.
-Given an image of ONE page from a past paper:
-1. Locate every exam question (or continuation of a question from the previous page) visible on this page.
-2. Return tight bounding boxes [ymin, xmin, ymax, xmax] on a 0-1000 normalized grid.
-   - INCLUDE the question number on the left, all text, equations, diagrams/graphs, and the [marks] brackets on the right.
-   - EXCLUDE page headers, page numbers, copyright footers, and ALL empty dotted student answer lines (both between parts and below the last part).
-   - Whenever a question has sub-parts separated by dotted answer lines (for example (a)(i), (a)(ii), (b)), ALWAYS return a separate tight region (with the SAME question_number) for each printed part so NO dotted lines are included inside any box. Step 3 will automatically stitch all regions with the same question_number together cleanly!
-3. Assign the single best syllabus topic from the allowed enum.
-4. Ignore pages that contain only blank dotted lines (return has_questions=false, regions=[])."""
-
-
-MS_SYSTEM_PROMPT = """You are an expert Cambridge A-Level Mathematics (9709 Paper 1) marking scheme parser.
+def build_system_prompt(component_title: str, paper_type: str) -> str:
+    if paper_type == "ms":
+        return f"""You are an expert Cambridge A-Level {component_title} marking scheme parser.
 Given an image of ONE page from an official marking scheme PDF:
 1. Ignore generic intro pages ("Generic Marking Principles", "Mark Scheme Notes", "Abbreviations") by returning has_questions=false, regions=[].
 2. For table pages showing marking scheme answers (columns: Question | Answer | Marks | Guidance), locate every main question number (e.g. 1, 2, 3... grouping sub-parts like 1(a), 1(b) under question_number=1).
 3. Return tight bounding boxes [ymin, xmin, ymax, xmax] on a 0-1000 normalized grid covering the full width of the table rows belonging to that question_number.
-4. Set topic to the best matching syllabus topic from the allowed enum (or "quadratics" if unclear) and put a brief summary in extracted_text."""
+4. Set topic to the best matching syllabus topic from the allowed enum and put a brief plain-ASCII summary in extracted_text."""
+
+    return f"""You are an expert Cambridge A-Level {component_title} exam parser.
+Given an image of ONE page from a past paper:
+1. Locate every exam question (or continuation of a question from the previous page) visible on this page.
+2. Return tight bounding boxes [ymin, xmin, ymax, xmax] on a 0-1000 normalized grid.
+   - INCLUDE the question number on the left, all text, equations, diagrams/graphs/tables, and the [marks] brackets on the right.
+   - EXCLUDE page headers, page numbers, copyright footers, and ALL empty dotted student answer lines (both between parts and below the last part).
+   - Whenever a question has sub-parts separated by dotted answer lines (for example (a)(i), (a)(ii), (b)), ALWAYS return a separate tight region (with the SAME question_number) for each printed part so NO dotted lines are included inside any box. Step 3 will automatically stitch all regions with the same question_number together cleanly!
+3. Assign the single best syllabus topic from the allowed enum.
+4. Ignore pages that contain only blank dotted lines (return has_questions=false, regions=[])."""
 
 
 class RateLimiter:
@@ -115,13 +98,14 @@ def detect_page(
     client: genai.Client,
     page: RenderedPage,
     limiter: RateLimiter,
+    response_schema: type[BaseModel],
+    system_prompt: str,
     model: str = "gemini-3.5-flash-lite",
     previous_question_number: int | None = None,
     paper_type: str = "qp",
-) -> PageDetectionResult:
-    """Call Gemini Vision on a single rendered page with retries on 429."""
+) -> BaseModel:
+    """Call Gemini Vision on a single rendered page with retries on 429/503."""
     img = Image.open(page.image_path)
-    system_prompt = MS_SYSTEM_PROMPT if paper_type == "ms" else SYSTEM_PROMPT
     context_hint = (
         f"Context: This is page {page.page_number} of a {paper_type.upper()} PDF. "
         + (
@@ -133,7 +117,6 @@ def detect_page(
 
     for attempt in range(1, 4):
         limiter.wait()
-        # Slightly raise temperature on retries to break out of greedy repetition loops
         temp = 0.0 if attempt == 1 else 0.25
         try:
             response = client.models.generate_content(
@@ -142,12 +125,12 @@ def detect_page(
                 config=types.GenerateContentConfig(
                     system_instruction=system_prompt,
                     response_mime_type="application/json",
-                    response_schema=PageDetectionResult,
+                    response_schema=response_schema,
                     temperature=temp,
                     max_output_tokens=2048,
                 ),
             )
-            return PageDetectionResult.model_validate_json(response.text)
+            return response_schema.model_validate_json(response.text)
         except Exception as err:
             err_str = str(err)
             if ("429" in err_str or "503" in err_str or "UNAVAILABLE" in err_str) and attempt < 3:
@@ -184,13 +167,21 @@ def detect_paper(
     last_qnum: int | None = None
 
     paper_type = meta.paper_type if meta else "qp"
-    print(f"Analyzing {len(active_pages)} {paper_type.upper()} pages with {model}...")
+    code = meta.code if meta else 9709
+    paper_num = meta.paper_number if meta else 1
+    component_title, allowed_topics = get_component_syllabus(code, paper_num)
+    response_schema = build_detection_models(allowed_topics)
+    system_prompt = build_system_prompt(component_title, paper_type)
+
+    print(f"Analyzing {len(active_pages)} {paper_type.upper()} pages ({component_title}) with {model}...")
     for page in active_pages:
         print(f"  -> Page {page.page_number} ({page.image_path.name})...")
         result = detect_page(
             client=client,
             page=page,
             limiter=limiter,
+            response_schema=response_schema,
+            system_prompt=system_prompt,
             model=model,
             previous_question_number=last_qnum,
             paper_type=paper_type,

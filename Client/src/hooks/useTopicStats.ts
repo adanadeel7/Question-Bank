@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { getMyStatsRequest, getQuestionsRequest } from "../lib/api";
-import { TOPIC_OPTIONS } from "../lib/topics";
+import { getMyStatsRequest, getPublicCatalogRequest } from "../lib/api";
+import { getTopicsForComponent } from "../lib/syllabus";
 
 export interface TopicRow {
   name: string;
@@ -12,7 +12,7 @@ export interface TopicRow {
   mastery: number;
 }
 
-export function useTopicStats() {
+export function useTopicStats(code = 9709, paper = 1) {
   const [rows, setRows] = useState<TopicRow[] | null>(null);
   const [totalAttempted, setTotalAttempted] = useState(0);
   const [totalMarksScored, setTotalMarksScored] = useState(0);
@@ -25,19 +25,33 @@ export function useTopicStats() {
     setLoading(true);
     setError("");
 
-    Promise.all([
-      getMyStatsRequest(),
-      Promise.all(TOPIC_OPTIONS.map((t) => getQuestionsRequest({ topics: [t.value] }))),
-    ])
-      .then(([statsRes, bankResults]) => {
+    const componentTopics = getTopicsForComponent(code, paper);
+
+    Promise.all([getMyStatsRequest(), getPublicCatalogRequest()])
+      .then(([statsRes, catalog]) => {
         if (cancelled) return;
-        const merged: TopicRow[] = TOPIC_OPTIONS.map((t, i) => {
-          const s = statsRes.stats.topics[t.value] ?? { attempted: 0, marksScored: 0, marksPossible: 0 };
+        const catalogPaper = catalog.subjects
+          ?.find((s) => s.code === code)
+          ?.papers.find((p) => p.paper === paper);
+
+        const countMap = new Map<string, number>();
+        if (catalogPaper) {
+          for (const t of catalogPaper.topics) countMap.set(t.slug, t.count);
+        } else {
+          for (const t of catalog.topics) countMap.set(t.slug, t.count);
+        }
+
+        const merged: TopicRow[] = componentTopics.map((t) => {
+          const s = statsRes.stats.topics[t.value] ?? {
+            attempted: 0,
+            marksScored: 0,
+            marksPossible: 0,
+          };
           return {
             name: t.label,
             value: t.value,
             attempted: s.attempted,
-            total: bankResults[i].questions.length,
+            total: countMap.get(t.value) ?? 0,
             marksScored: s.marksScored,
             marksPossible: s.marksPossible,
             mastery: s.marksPossible > 0 ? Math.round((s.marksScored / s.marksPossible) * 100) : 0,
@@ -58,7 +72,7 @@ export function useTopicStats() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [code, paper]);
 
   return { rows, totalAttempted, totalMarksScored, totalMarksPossible, loading, error };
 }

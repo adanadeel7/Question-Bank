@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getPublicCatalogRequest, type PublicCatalogResponse } from "../lib/api";
-import { TOPIC_OPTIONS, topicLabel } from "../lib/topics";
+import { useTheme } from "../context/ThemeContext";
+import { SYLLABUS_SUBJECTS, getPaper, topicLabel } from "../lib/syllabus";
 
 const STEPS = [
   {
@@ -22,6 +23,7 @@ const STEPS = [
 ];
 
 export function Landing() {
+  const { resolvedTheme, toggleTheme } = useTheme();
   const [catalog, setCatalog] = useState<PublicCatalogResponse | null>(null);
   const [revealed, setRevealed] = useState(false);
   const [score, setScore] = useState<number | null>(null);
@@ -32,7 +34,8 @@ export function Landing() {
       .catch(() => setCatalog({ totalQuestions: 0, topics: [], sampleQuestion: null }));
   }, []);
 
-  const topicRows = TOPIC_OPTIONS.map((t) => {
+  const mathP1 = getPaper(9709, 1);
+  const topicRows = mathP1.topics.map((t) => {
     const match = catalog?.topics.find((c) => c.slug === t.value);
     return {
       slug: t.value,
@@ -52,17 +55,21 @@ export function Landing() {
       ? `${Math.min(...allMinYears)}–${Math.max(...allMaxYears)}`
       : "—";
 
-  const coverage = [
-    {
-      subject: "Mathematics 9709",
-      papers: "Paper 1",
-      years: yearRange,
-      count: bankTotal,
-      live: true,
-    },
-    { subject: "Physics 9702", papers: "—", years: "—", count: "In review" as const, live: false },
-    { subject: "Chemistry 9701", papers: "—", years: "—", count: "In review" as const, live: false },
-  ];
+  const coverage = SYLLABUS_SUBJECTS.map((subj) => {
+    const liveSubj = catalog?.subjects?.find((s) => s.code === subj.code);
+    const count = liveSubj?.count ?? 0;
+    const years =
+      liveSubj?.minYear && liveSubj?.maxYear ? `${liveSubj.minYear}–${liveSubj.maxYear}` : "—";
+    return {
+      subject: `${subj.name} ${subj.code}`,
+      papers: subj.papers.map((p) => `P${p.paper}`).join(", "),
+      years,
+      count: count > 0 ? count : ("Ready for papers" as const),
+      live: count > 0,
+    };
+  });
+
+  const liveSubjectsCount = coverage.filter((c) => c.live).length;
 
   const pad = sample ? Array.from({ length: sample.marks + 1 }, (_, n) => n) : [];
 
@@ -78,6 +85,14 @@ export function Landing() {
           <a href="#coverage" className="text-[15px] font-medium text-graphite hover:text-ink hover:no-underline">Coverage</a>
         </nav>
         <div className="ml-auto flex items-center gap-2">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            title={resolvedTheme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+            className="cursor-pointer rounded-lg border border-line bg-transparent px-3 py-2 text-sm font-medium text-graphite transition-colors hover:border-graphite hover:text-ink"
+          >
+            {resolvedTheme === "dark" ? "Light" : "Dark"}
+          </button>
           <Link to="/login" className="rounded-lg px-3.5 py-2.5 text-[15px] font-medium text-ink hover:bg-tint hover:no-underline">Log in</Link>
           <Link to="/signup" className="rounded-lg border border-line px-4 py-2.5 text-[15px] font-semibold text-ink hover:border-graphite hover:no-underline">Create an account</Link>
         </div>
@@ -105,7 +120,10 @@ export function Landing() {
                   value: catalog === null ? "…" : bankTotal.toLocaleString("en-GB"),
                   label: "reviewed questions, marking schemes attached",
                 },
-                { value: "1 subject", label: "Cambridge A-Level, more in review" },
+                {
+                  value: `${SYLLABUS_SUBJECTS.length} subjects`,
+                  label: `${liveSubjectsCount || 1} live now, 10 components ready`,
+                },
                 { value: yearRange, label: "sessions and variants covered" },
               ].map((s) => (
                 <div key={s.label}>
@@ -134,7 +152,7 @@ export function Landing() {
                       </div>
                     ))}
                   </div>
-                  <div className="border-b border-line bg-white p-4">
+                  <div className="paper-sheet border-b border-line p-4">
                     <img
                       src={sample.content.url}
                       alt={`Sample ${topicLabel(sample.topic)} question`}
@@ -142,8 +160,8 @@ export function Landing() {
                     />
                   </div>
                   {revealed && sample.marking_scheme?.url && (
-                    <div className="border-b border-line bg-tint p-4">
-                      <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-graphite">
+                    <div className="paper-sheet border-b border-line p-4">
+                      <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#5b6a80]">
                         Official marking scheme
                       </div>
                       <img

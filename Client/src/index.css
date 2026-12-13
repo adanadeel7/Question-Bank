@@ -33,6 +33,60 @@
   --animate-total-in: totalIn 300ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-ink: #edf1f7;
+  --color-graphite: #9aa7bc;
+  --color-paper: #0e131b;
+  --color-surface: #161d29;
+  --color-line: #273244;
+  --color-cobalt: #4f73ff;
+  --color-cobalt-press: #3b5ee6;
+  --color-cobalt-ink: #ffffff;
+  --color-cobalt-mid: #2f4587;
+  --color-ember: #f08a38;
+  --color-on-ember: #11161f;
+  --color-tint: rgba(79, 115, 255, 0.14);
+
+  --color-admin-ink: #e8edf5;
+  --color-admin-graphite: #93a1b5;
+  --color-admin-paper: #10151f;
+  --color-admin-line: #273244;
+
+  --shadow-sh2:
+    0 1px 2px rgba(0, 0, 0, 0.35), 0 10px 30px rgba(0, 0, 0, 0.45);
+  --shadow-sh3:
+    0 2px 6px rgba(0, 0, 0, 0.45), 0 22px 50px rgba(0, 0, 0, 0.55);
+}
+
+/* Option A: Keep scanned past-paper sheets legible in dark mode with softened brightness */
+.paper-sheet {
+  background-color: #ffffff;
+}
+
+:root[data-theme="dark"] .paper-sheet {
+  background-color: #f1f3f6;
+}
+
+:root[data-theme="dark"] .paper-sheet img {
+  filter: brightness(0.93) contrast(1.02);
+}
+
+/* Ensure form controls using bg-white adapt cleanly in dark mode */
+:root[data-theme="dark"] input.bg-white,
+:root[data-theme="dark"] select.bg-white,
+:root[data-theme="dark"] textarea.bg-white {
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+}
+
+/* Keep dark admin top bar dark in both light & dark themes */
+:root[data-theme="dark"] header.bg-admin-ink {
+  background-color: #0b0f17;
+  border-bottom: 1px solid var(--color-admin-line);
+}
+
 @keyframes riseIn {
   from { opacity: 0; transform: translateY(14px); }
   to { opacity: 1; transform: none; }
@@ -52,6 +106,8 @@
 
 body {
   margin: 0;
+  background-color: var(--color-paper);
+  color: var(--color-ink);
 }
 
 @media (prefers-reduced-motion: reduce) {

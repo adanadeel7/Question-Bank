@@ -1,20 +1,25 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { createQuestionRequest } from "../../lib/api";
-import { TOPIC_OPTIONS } from "../../lib/topics";
+import { SYLLABUS_SUBJECTS, getPaper, getSubject, topicLabel } from "../../lib/syllabus";
 import { ImageField } from "../../components/admin/ImageCropField";
 
 const SESSIONS = ["May/June", "Oct/Nov", "Feb/Mar"];
 const VARIANTS = ["1", "2", "3"];
-const YEARS = [2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024];
+const YEARS = [2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026];
 
 export function AdminAddQuestion() {
+  const [subjectCode, setSubjectCode] = useState(9709);
+  const [paperNum, setPaperNum] = useState(1);
+  const currentSubject = getSubject(subjectCode);
+  const currentPaper = getPaper(subjectCode, paperNum);
+
   const [session, setSession] = useState(SESSIONS[0]);
   const [variant, setVariant] = useState(VARIANTS[0]);
   const [year, setYear] = useState(YEARS[YEARS.length - 1]);
   const [questionNumber, setQuestionNumber] = useState("");
   const [marks, setMarks] = useState("");
-  const [topic, setTopic] = useState(TOPIC_OPTIONS[0].value);
+  const [topic, setTopic] = useState(currentPaper.topics[0].value);
   const [text, setText] = useState("");
   const [contentFile, setContentFile] = useState<File | null>(null);
   const [schemeFile, setSchemeFile] = useState<File | null>(null);
@@ -22,6 +27,20 @@ export function AdminAddQuestion() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [justAdded, setJustAdded] = useState<{ questionNumber: string; topic: string } | null>(null);
+
+  function handleSubjectChange(nextCode: number) {
+    const subj = getSubject(nextCode);
+    const firstPaper = subj.papers[0];
+    setSubjectCode(nextCode);
+    setPaperNum(firstPaper.paper);
+    setTopic(firstPaper.topics[0].value);
+  }
+
+  function handlePaperChange(nextPaper: number) {
+    const p = getPaper(subjectCode, nextPaper);
+    setPaperNum(nextPaper);
+    setTopic(p.topics[0].value);
+  }
 
   const valid = questionNumber.trim() !== "" && marks.trim() !== "" && text.trim() !== "" && contentFile && schemeFile;
 
@@ -34,8 +53,9 @@ export function AdminAddQuestion() {
     setJustAdded(null);
 
     const formData = new FormData();
-    formData.set("subject", "Mathematics");
-    formData.set("code", "9709");
+    formData.set("subject", currentSubject.name);
+    formData.set("code", String(currentSubject.code));
+    formData.set("paper", String(paperNum));
     formData.set("variant", variant);
     formData.set("session", session);
     formData.set("year", String(year));
@@ -48,8 +68,7 @@ export function AdminAddQuestion() {
 
     try {
       await createQuestionRequest(formData);
-      setJustAdded({ questionNumber, topic: TOPIC_OPTIONS.find((t) => t.value === topic)?.label ?? topic });
-      // Keep session/year — the next question is usually from the same paper.
+      setJustAdded({ questionNumber, topic: topicLabel(topic) });
       setQuestionNumber("");
       setMarks("");
       setText("");
@@ -77,8 +96,7 @@ export function AdminAddQuestion() {
       <main className="mx-auto max-w-[760px] px-5 py-8">
         <h1 className="mb-1 font-display text-2xl font-semibold">Add a question</h1>
         <p className="mb-6 text-[13px] text-admin-graphite">
-          Mathematics 9709, Paper 1. This is the real create-question endpoint — every submission here is a live
-          question students can practise.
+          Uploaded questions land in the Ingestion review queue as drafts until you approve them.
         </p>
 
         {justAdded && (
@@ -93,6 +111,37 @@ export function AdminAddQuestion() {
         )}
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-5 border border-admin-line bg-surface p-5">
+          <div className="grid grid-cols-2 gap-4">
+            <label className="block">
+              <span className="mb-1 block text-xs font-semibold text-admin-graphite">Subject</span>
+              <select
+                value={subjectCode}
+                onChange={(e) => handleSubjectChange(Number(e.target.value))}
+                className="w-full cursor-pointer border border-admin-line bg-white px-2.5 py-2 text-sm font-medium"
+              >
+                {SYLLABUS_SUBJECTS.map((s) => (
+                  <option key={s.code} value={s.code}>
+                    {s.name} ({s.code})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-xs font-semibold text-admin-graphite">Component</span>
+              <select
+                value={paperNum}
+                onChange={(e) => handlePaperChange(Number(e.target.value))}
+                className="w-full cursor-pointer border border-admin-line bg-white px-2.5 py-2 text-sm font-medium"
+              >
+                {currentSubject.papers.map((p) => (
+                  <option key={p.paper} value={p.paper}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
           <div className="grid grid-cols-3 gap-4">
             <label className="block">
               <span className="mb-1 block text-xs font-semibold text-admin-graphite">Session</span>
@@ -103,7 +152,7 @@ export function AdminAddQuestion() {
             <label className="block">
               <span className="mb-1 block text-xs font-semibold text-admin-graphite">Variant</span>
               <select value={variant} onChange={(e) => setVariant(e.target.value)} className="w-full cursor-pointer border border-admin-line bg-white px-2.5 py-2 text-sm font-medium">
-                {VARIANTS.map((v) => <option key={v} value={v}>Paper {v}</option>)}
+                {VARIANTS.map((v) => <option key={v} value={v}>Variant {v}</option>)}
               </select>
             </label>
             <label className="block">
@@ -134,7 +183,7 @@ export function AdminAddQuestion() {
           <label className="block">
             <span className="mb-1 block text-xs font-semibold text-admin-graphite">Topic</span>
             <select value={topic} onChange={(e) => setTopic(e.target.value)} className="w-full cursor-pointer border border-admin-line bg-white px-2.5 py-2 text-sm font-medium">
-              {TOPIC_OPTIONS.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+              {currentPaper.topics.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
             </select>
           </label>
 

@@ -3,7 +3,8 @@ import { Link, useLocation, useNavigate, useSearchParams } from "react-router-do
 import { AuthLayout } from "../../components/AuthLayout";
 import { AuthForm } from "../../components/AuthForm";
 import { useAuth } from "../../context/AuthContext";
-import { getPublicCatalogRequest } from "../../lib/api";
+import { getPublicCatalogRequest, type PublicCatalogResponse } from "../../lib/api";
+import { SYLLABUS_SUBJECTS } from "../../lib/syllabus";
 
 export function Login() {
   const { login } = useAuth();
@@ -11,12 +12,12 @@ export function Login() {
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const oauthError = searchParams.get("error");
-  const [mathCount, setMathCount] = useState<number | null>(null);
+  const [catalog, setCatalog] = useState<PublicCatalogResponse | null>(null);
 
   useEffect(() => {
     getPublicCatalogRequest()
-      .then((data) => setMathCount(data.totalQuestions))
-      .catch(() => setMathCount(0));
+      .then((data) => setCatalog(data))
+      .catch(() => setCatalog({ totalQuestions: 0, topics: [], sampleQuestion: null }));
   }, []);
 
   async function handleSubmit({ email, password }: { email: string; password: string }) {
@@ -25,14 +26,15 @@ export function Login() {
     navigate(afterVerify ? "/onboarding" : "/dashboard");
   }
 
-  const subjects = [
-    {
-      subject: "Mathematics 9709",
-      count: mathCount === null ? "…" : mathCount.toLocaleString("en-GB"),
-    },
-    { subject: "Physics 9702", count: "In review" },
-    { subject: "Chemistry 9701", count: "In review" },
-  ];
+  const totalCount = catalog?.totalQuestions ?? 0;
+  const subjects = SYLLABUS_SUBJECTS.map((subj) => {
+    const live = catalog?.subjects?.find((s) => s.code === subj.code);
+    const count = live?.count ?? 0;
+    return {
+      subject: `${subj.name} ${subj.code}`,
+      count: catalog === null ? "…" : count > 0 ? count.toLocaleString("en-GB") : "Ready",
+    };
+  });
 
   return (
     <AuthLayout
@@ -41,9 +43,9 @@ export function Login() {
       footNote="Need a fresh verification link or password reset? Use the options above."
       asideHeading="What is in the bank"
       asideBlurb={
-        mathCount === null
+        catalog === null
           ? "Loading live past-paper question counts…"
-          : `${mathCount.toLocaleString("en-GB")} reviewed past-paper questions, each cropped from a real paper with its marking scheme attached.`
+          : `${totalCount.toLocaleString("en-GB")} reviewed past-paper questions across ${SYLLABUS_SUBJECTS.length} Cambridge A-Level subjects.`
       }
       asideContent={
         <div className="border-t border-line">

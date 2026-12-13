@@ -58,6 +58,7 @@ app.get("/health", (_req, res) => {
 });
 
 app.use("/auth", authLimiter, authRouter);
+app.use("/api/auth", authLimiter, authRouter);
 app.use("/admin/questions", questionRouter);
 app.use("/questions", userquestionRouter);
 app.use("/attempts", attemptRouter);

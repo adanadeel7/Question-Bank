@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getPublicCatalogRequest, type PublicCatalogResponse } from "../lib/api";
-import { TOPIC_OPTIONS } from "../lib/topics";
+import { useTheme } from "../context/ThemeContext";
+import { SYLLABUS_SUBJECTS } from "../lib/syllabus";
 
 export function TopicBrowse() {
+  const { resolvedTheme, toggleTheme } = useTheme();
   const [catalog, setCatalog] = useState<PublicCatalogResponse | null>(null);
+  const [activeCode, setActiveCode] = useState<number>(9709);
 
   useEffect(() => {
     getPublicCatalogRequest()
@@ -12,17 +15,39 @@ export function TopicBrowse() {
       .catch(() => setCatalog({ totalQuestions: 0, topics: [], sampleQuestion: null }));
   }, []);
 
-  const topics = TOPIC_OPTIONS.map((t) => {
-    const match = catalog?.topics.find((c) => c.slug === t.value);
+  const subjects = SYLLABUS_SUBJECTS.map((subj) => {
+    const liveSubj = catalog?.subjects?.find((s) => s.code === subj.code);
+    const papers = subj.papers.map((p) => {
+      const livePaper = liveSubj?.papers.find((lp) => lp.paper === p.paper);
+      const topics = p.topics.map((t) => {
+        const liveTopic =
+          livePaper?.topics.find((lt) => lt.slug === t.value) ??
+          catalog?.topics.find((lt) => lt.slug === t.value);
+        return {
+          slug: t.value,
+          name: t.label,
+          count: liveTopic?.count ?? 0,
+          minYear: liveTopic?.minYear ?? null,
+          maxYear: liveTopic?.maxYear ?? null,
+        };
+      });
+      return {
+        paper: p.paper,
+        name: p.name,
+        shortName: p.shortName,
+        count: livePaper?.count ?? topics.reduce((a, t) => a + t.count, 0),
+        topics,
+      };
+    });
     return {
-      slug: t.value,
-      name: t.label,
-      count: match?.count ?? 0,
-      minYear: match?.minYear ?? null,
-      maxYear: match?.maxYear ?? null,
+      code: subj.code,
+      name: subj.name,
+      count: liveSubj?.count ?? papers.reduce((a, p) => a + p.count, 0),
+      papers,
     };
   });
 
+  const activeSubject = subjects.find((s) => s.code === activeCode) ?? subjects[0];
   const total = catalog?.totalQuestions ?? 0;
 
   return (
@@ -37,6 +62,14 @@ export function TopicBrowse() {
           <Link to="/#coverage" className="text-[15px] font-medium text-graphite hover:text-ink hover:no-underline">Coverage</Link>
         </nav>
         <div className="ml-auto flex items-center gap-2">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            title={resolvedTheme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+            className="cursor-pointer rounded-lg border border-line bg-transparent px-3 py-2 text-sm font-medium text-graphite transition-colors hover:border-graphite hover:text-ink"
+          >
+            {resolvedTheme === "dark" ? "Light" : "Dark"}
+          </button>
           <Link to="/login" className="rounded-lg px-3.5 py-2.5 text-[15px] font-medium text-ink hover:bg-tint hover:no-underline">Log in</Link>
           <Link to="/signup" className="rounded-lg border border-line px-4 py-2.5 text-[15px] font-semibold text-ink hover:border-graphite hover:no-underline">Create an account</Link>
         </div>
@@ -47,10 +80,10 @@ export function TopicBrowse() {
         <div className="grid grid-cols-[minmax(0,1fr)_300px] items-end gap-14 border-b border-line pb-[30px] max-[900px]:grid-cols-1 max-[900px]:gap-[22px]">
           <div>
             <h1 className="mb-3.5 max-w-none font-display text-[40px] font-semibold leading-[1.1] tracking-[-0.4px] max-[900px]:text-[34px] max-[600px]:text-[28px]">
-              Every Mathematics 9709 topic, with how many past-paper questions are in each
+              Cambridge A-Level subjects, components, and syllabus topics
             </h1>
-            <p className="max-w-[52ch] text-[17px] leading-[1.6] text-graphite">
-              Cambridge A-Level Mathematics, Paper 1. Counts reflect live reviewed questions cropped, tagged, and matched to a marking scheme.
+            <p className="max-w-[54ch] text-[17px] leading-[1.6] text-graphite">
+              Browse Mathematics (9709), Physics (9702), Chemistry (9701), and Computer Science (9618) by paper component. Counts update live as questions clear review.
             </p>
           </div>
           <div className="flex flex-col gap-3.5">
@@ -58,7 +91,7 @@ export function TopicBrowse() {
               <div className="font-display text-[34px] font-semibold leading-none [font-variant-numeric:tabular-nums]">
                 {catalog === null ? "…" : total.toLocaleString("en-GB")}
               </div>
-              <div className="mt-1.5 text-sm text-graphite">Mathematics 9709 questions ready to practise</div>
+              <div className="mt-1.5 text-sm text-graphite">reviewed questions across {subjects.length} subjects</div>
             </div>
             <Link to="/signup" className="rounded-lg bg-cobalt px-[22px] py-[15px] text-base font-semibold text-cobalt-ink transition-colors hover:bg-cobalt-press hover:no-underline">
               Create a free account
@@ -66,43 +99,70 @@ export function TopicBrowse() {
           </div>
         </div>
 
-        <section className="mb-11 mt-[30px]">
-          <div className="mb-3.5 flex flex-wrap items-baseline gap-x-4.5 gap-y-2.5">
-            <h2 className="font-display text-[23px] font-semibold">Paper 1 — Pure Mathematics 1</h2>
-            <span className="text-[15px] text-graphite">Compulsory</span>
-            <span className="ml-auto text-[15px] text-graphite [font-variant-numeric:tabular-nums]">
-              {catalog === null ? "…" : `${total} questions`}
-            </span>
-          </div>
-          <div className="border-t-2 border-ink">
-            <div className="grid grid-cols-[minmax(0,1fr)_148px_86px_104px] gap-4 border-b border-line py-2.5 max-[600px]:hidden">
-              <span className="text-xs font-semibold text-graphite">Syllabus topic</span>
-              <span className="text-xs font-semibold text-graphite">Sessions covered</span>
-              <span className="text-right text-xs font-semibold text-graphite">Questions</span>
-              <span />
+        <div className="mt-7 flex flex-wrap gap-2">
+          {subjects.map((s) => {
+            const on = s.code === activeSubject.code;
+            return (
+              <button
+                key={s.code}
+                type="button"
+                onClick={() => setActiveCode(s.code)}
+                className="cursor-pointer rounded-lg px-4 py-2.5 font-body text-sm transition-colors hover:border-graphite"
+                style={{
+                  border: `1px solid ${on ? "var(--color-ink)" : "var(--color-line)"}`,
+                  background: on ? "var(--color-ink)" : "var(--color-surface)",
+                  color: on ? "var(--color-paper)" : "var(--color-ink)",
+                  fontWeight: on ? 600 : 500,
+                }}
+              >
+                {s.name} {s.code}{" "}
+                <span className="ml-1.5 opacity-70 [font-variant-numeric:tabular-nums]">
+                  ({catalog === null ? "…" : s.count})
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {activeSubject.papers.map((paper) => (
+          <section key={paper.paper} className="mb-11 mt-[30px]">
+            <div className="mb-3.5 flex flex-wrap items-baseline gap-x-4.5 gap-y-2.5">
+              <h2 className="font-display text-[23px] font-semibold">{paper.name}</h2>
+              <span className="text-[15px] text-graphite">{activeSubject.name} {activeSubject.code}</span>
+              <span className="ml-auto text-[15px] text-graphite [font-variant-numeric:tabular-nums]">
+                {catalog === null ? "…" : `${paper.count} questions`}
+              </span>
             </div>
-            {topics.map((t) => (
-              <div key={t.slug} className="grid grid-cols-[minmax(0,1fr)_148px_86px_104px] items-center gap-4 border-b border-line py-3.5">
-                <Link to="/signup" className="min-w-0 text-base font-medium text-ink hover:text-cobalt">{t.name}</Link>
-                <span className="text-sm text-graphite [font-variant-numeric:tabular-nums]">
-                  {t.minYear && t.maxYear ? `${t.minYear} to ${t.maxYear}` : "—"}
-                </span>
-                <span className="text-right font-display text-base font-semibold [font-variant-numeric:tabular-nums]">
-                  {catalog === null ? "…" : t.count}
-                </span>
-                <Link to="/signup" className="justify-self-end rounded-lg border border-line px-3.5 py-2 text-sm font-medium text-ink hover:border-graphite hover:no-underline">
-                  Practise
-                </Link>
+            <div className="border-t-2 border-ink">
+              <div className="grid grid-cols-[minmax(0,1fr)_148px_86px_104px] gap-4 border-b border-line py-2.5 max-[600px]:hidden">
+                <span className="text-xs font-semibold text-graphite">Syllabus topic</span>
+                <span className="text-xs font-semibold text-graphite">Sessions covered</span>
+                <span className="text-right text-xs font-semibold text-graphite">Questions</span>
+                <span />
               </div>
-            ))}
-          </div>
-        </section>
+              {paper.topics.map((t) => (
+                <div key={t.slug} className="grid grid-cols-[minmax(0,1fr)_148px_86px_104px] items-center gap-4 border-b border-line py-3.5">
+                  <Link to="/signup" className="min-w-0 text-base font-medium text-ink hover:text-cobalt">{t.name}</Link>
+                  <span className="text-sm text-graphite [font-variant-numeric:tabular-nums]">
+                    {t.minYear && t.maxYear ? `${t.minYear} to ${t.maxYear}` : "—"}
+                  </span>
+                  <span className="text-right font-display text-base font-semibold [font-variant-numeric:tabular-nums]">
+                    {catalog === null ? "…" : t.count}
+                  </span>
+                  <Link to="/signup" className="justify-self-end rounded-lg border border-line px-3.5 py-2 text-sm font-medium text-ink hover:border-graphite hover:no-underline">
+                    Practise
+                  </Link>
+                </div>
+              ))}
+            </div>
+          </section>
+        ))}
 
         <section className="border-t border-line pb-1.5 pt-[30px]">
           <div className="flex flex-wrap items-end justify-between gap-6">
             <div>
               <h2 className="mb-2.5 max-w-[30ch] font-display text-[26px] font-semibold">
-                {total > 0 ? `Pick one of the ${total} and see how you do` : "Create an account to start practising"}
+                {total > 0 ? `Pick one of the ${total} questions and see how you do` : "Create an account to start practising"}
               </h2>
               <p className="max-w-[50ch] text-base leading-[1.6] text-graphite">
                 Browsing is open to anyone. An account is only needed to attempt questions and keep a record of what you've scored.

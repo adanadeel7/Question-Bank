@@ -1,5 +1,6 @@
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { useTheme } from "../context/ThemeContext";
 
 const NAV = [
   { label: "Dashboard", to: "/dashboard", d: "M3 10.5 12 3l9 7.5M5.5 9.5V21h13V9.5" },
@@ -11,6 +12,7 @@ const NAV = [
 export function NavRail() {
   const location = useLocation();
   const { user } = useAuth();
+  const { resolvedTheme, toggleTheme } = useTheme();
   const initials = (user?.email ?? "??").slice(0, 2).toUpperCase();
 
   return (
@@ -38,6 +40,23 @@ export function NavRail() {
         );
       })}
       <div className="flex-1 max-[760px]:hidden" />
+      <button
+        type="button"
+        onClick={toggleTheme}
+        title={resolvedTheme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+        className="mb-1 grid h-[46px] w-[46px] cursor-pointer place-items-center rounded-[10px] border-none bg-transparent text-graphite transition-colors duration-150 hover:bg-tint hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt"
+      >
+        {resolvedTheme === "dark" ? (
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41" />
+          </svg>
+        ) : (
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z" />
+          </svg>
+        )}
+      </button>
       {user?.role === "admin" && (
         <Link
           to="/admin"

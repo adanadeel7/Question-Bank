@@ -1,4 +1,3 @@
-Add Google OAuth
 Add Redis
 Add Dark Mode
 Add Full Math P1 Papers From 2016 to 2026 

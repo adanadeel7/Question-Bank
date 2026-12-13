@@ -3,13 +3,25 @@ import { Link, useNavigate } from "react-router-dom";
 import { NavRail } from "../components/NavRail";
 import { useTopicStats, type TopicRow } from "../hooks/useTopicStats";
 import { buildDrillQuestions } from "../lib/drill";
+import { SYLLABUS_SUBJECTS, getPaper, getSubject } from "../lib/syllabus";
 
 const DRILL_LENGTH = 8;
 
 export function Dashboard() {
   const navigate = useNavigate();
-  const { rows, loading, error } = useTopicStats();
+  const [subjectCode, setSubjectCode] = useState(9709);
+  const [paperNum, setPaperNum] = useState(1);
+  const { rows, loading, error } = useTopicStats(subjectCode, paperNum);
   const [startingDrill, setStartingDrill] = useState(false);
+
+  const currentSubject = getSubject(subjectCode);
+  const currentPaper = getPaper(subjectCode, paperNum);
+
+  function handleSubjectChange(nextCode: number) {
+    const subj = getSubject(nextCode);
+    setSubjectCode(nextCode);
+    setPaperNum(subj.papers[0].paper);
+  }
 
   async function startDrill(weakestValues: string[]) {
     setStartingDrill(true);
@@ -32,11 +44,41 @@ export function Dashboard() {
       <NavRail />
 
       <main className="max-w-[1500px] px-10 pt-[34px] pb-[70px] max-[760px]:px-4 max-[760px]:pt-5 max-[760px]:pb-24">
+        <div className="mb-6 flex flex-wrap items-center gap-2">
+          <select
+            value={subjectCode}
+            onChange={(e) => handleSubjectChange(Number(e.target.value))}
+            className="cursor-pointer rounded-lg border border-line bg-surface px-3 py-2 font-body text-sm font-medium text-ink"
+          >
+            {SYLLABUS_SUBJECTS.map((s) => (
+              <option key={s.code} value={s.code}>
+                {s.name} ({s.code})
+              </option>
+            ))}
+          </select>
+          <select
+            value={paperNum}
+            onChange={(e) => setPaperNum(Number(e.target.value))}
+            className="cursor-pointer rounded-lg border border-line bg-surface px-3 py-2 font-body text-sm font-medium text-ink"
+          >
+            {currentSubject.papers.map((p) => (
+              <option key={p.paper} value={p.paper}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
         {loading && <p className="text-graphite">Loading your stats…</p>}
         {error && <p className="text-ember">{error}</p>}
 
         {!loading && !error && rows && (
-          <DashboardContent rows={rows} onStartDrill={startDrill} startingDrill={startingDrill} />
+          <DashboardContent
+            rows={rows}
+            componentLabel={`${currentSubject.code} ${currentPaper.shortName}`}
+            onStartDrill={startDrill}
+            startingDrill={startingDrill}
+          />
         )}
       </main>
     </div>
@@ -44,8 +86,8 @@ export function Dashboard() {
 }
 
 function DashboardContent({
-  rows, onStartDrill, startingDrill,
-}: { rows: TopicRow[]; onStartDrill: (values: string[]) => void; startingDrill: boolean }) {
+  rows, componentLabel, onStartDrill, startingDrill,
+}: { rows: TopicRow[]; componentLabel: string; onStartDrill: (values: string[]) => void; startingDrill: boolean }) {
   const ranked = [...rows].sort((a, b) => b.mastery - a.mastery);
   const weakest = ranked.slice(-3).reverse();
   const weak = weakest[0];
@@ -117,7 +159,7 @@ function DashboardContent({
       <aside className="sticky top-[34px] w-[296px] max-[1120px]:static max-[1120px]:w-auto">
         <div className="mb-1 flex items-baseline justify-between gap-3">
           <h2 className="font-display text-[19px] font-semibold">Mastery</h2>
-          <span className="text-[13px] text-graphite">9709 Paper 1</span>
+          <span className="text-[13px] text-graphite">{componentLabel}</span>
         </div>
         <p className="mb-4 text-[13px] text-graphite">All {rows.length} syllabus topics, weakest last.</p>
 

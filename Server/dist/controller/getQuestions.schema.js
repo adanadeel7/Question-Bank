@@ -10,13 +10,15 @@ const multiSelect = zod_1.z
     .transform((arr) => arr.filter((item) => item.trim() !== ""));
 const variantList = multiSelect.pipe(zod_1.z.array(zod_1.z.string().regex(/^\d+$/, "Variant must be an integer").transform(Number)));
 const topicList = multiSelect.pipe(zod_1.z.array(zod_1.z.enum(Questions_models_js_1.TOPICS)));
-const optionalYear = zod_1.z.preprocess((v) => (v === "" || v === undefined ? undefined : v), zod_1.z.coerce.number().int().min(1990).max(2100).optional());
+const optionalInt = (min, max) => zod_1.z.preprocess((v) => (v === "" || v === undefined ? undefined : v), zod_1.z.coerce.number().int().min(min).max(max).optional());
 const getQuestionsSchema = zod_1.z.object({
+    code: optionalInt(1000, 9999),
+    paper: optionalInt(1, 9),
     topics: topicList,
     sessions: multiSelect,
     variants: variantList,
-    from: optionalYear,
-    to: optionalYear,
+    from: optionalInt(1990, 2100),
+    to: optionalInt(1990, 2100),
     unseen: zod_1.z
         .enum(["true", "false"])
         .optional()

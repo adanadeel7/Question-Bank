@@ -183,6 +183,7 @@ export interface ApiQuestion {
   _id: string;
   subject: string;
   code: number;
+  paper?: number;
   year: number;
   session: string;
   variant: number;
@@ -197,13 +198,34 @@ export interface ApiQuestion {
 
 export interface PublicCatalogTopic {
   slug: string;
+  label?: string;
   count: number;
   minYear: number | null;
   maxYear: number | null;
 }
 
+export interface PublicCatalogPaper {
+  paper: number;
+  name: string;
+  shortName: string;
+  count: number;
+  minYear: number | null;
+  maxYear: number | null;
+  topics: PublicCatalogTopic[];
+}
+
+export interface PublicCatalogSubject {
+  code: number;
+  name: string;
+  count: number;
+  minYear: number | null;
+  maxYear: number | null;
+  papers: PublicCatalogPaper[];
+}
+
 export interface PublicCatalogResponse {
   totalQuestions: number;
+  subjects?: PublicCatalogSubject[];
   topics: PublicCatalogTopic[];
   sampleQuestion: ApiQuestion | null;
 }
@@ -213,6 +235,8 @@ export function getPublicCatalogRequest() {
 }
 
 export interface GetQuestionsParams {
+  code?: number;
+  paper?: number;
   topics?: string[];
   sessions?: string[];
   variants?: string[];
@@ -224,6 +248,8 @@ export interface GetQuestionsParams {
 
 function buildQuestionQuery(params: GetQuestionsParams): string {
   const qs = new URLSearchParams();
+  if (params.code !== undefined) qs.set("code", String(params.code));
+  if (params.paper !== undefined) qs.set("paper", String(params.paper));
   params.topics?.forEach((t) => qs.append("topics", t));
   params.sessions?.forEach((s) => qs.append("sessions", s));
   params.variants?.forEach((v) => qs.append("variants", v));

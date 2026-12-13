@@ -182,7 +182,7 @@ export function PracticeSession() {
               className="relative m-0 overflow-hidden border border-line bg-surface shadow-sh2 transition-transform duration-[340ms]"
               style={{ transform: revealed ? "translateY(-6px)" : "none", transitionTimingFunction: "cubic-bezier(.2,.8,.2,1)" }}
             >
-              <div className="relative aspect-[16/10] w-full overflow-hidden bg-white">
+              <div className="paper-sheet relative aspect-[16/10] w-full overflow-hidden">
                 <img src={q.content.url} alt={`Question ${q.question_number}`} className="h-full w-full object-contain" />
               </div>
             </figure>
@@ -224,7 +224,7 @@ export function PracticeSession() {
               </header>
 
               <div className="animate-line-in px-6 py-5 [animation-delay:60ms]">
-                <div className="flex aspect-[4/3] items-center justify-center border border-line bg-paper">
+                <div className="paper-sheet flex aspect-[4/3] items-center justify-center border border-line">
                   <img src={markingScheme.url} alt="Marking scheme" className="h-full w-full object-contain" />
                 </div>
               </div>

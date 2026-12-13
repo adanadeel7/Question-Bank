@@ -11,7 +11,7 @@ import { ImageField } from "../../components/admin/ImageCropField";
 
 const SESSIONS = ["May/June", "Oct/Nov", "Feb/Mar"];
 const VARIANTS = ["1", "2", "3"];
-const YEARS = [2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025];
+const YEARS = [2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026];
 
 export function AdminEditQuestion() {
   const { id } = useParams<{ id: string }>();

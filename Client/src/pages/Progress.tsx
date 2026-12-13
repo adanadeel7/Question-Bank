@@ -3,12 +3,27 @@ import { useNavigate } from "react-router-dom";
 import { NavRail } from "../components/NavRail";
 import { useTopicStats, type TopicRow } from "../hooks/useTopicStats";
 import { buildDrillQuestions } from "../lib/drill";
+import { SYLLABUS_SUBJECTS, getPaper, getSubject } from "../lib/syllabus";
 
 export function Progress() {
   const navigate = useNavigate();
-  const { rows, totalAttempted, totalMarksScored, totalMarksPossible, loading, error } = useTopicStats();
+  const [subjectCode, setSubjectCode] = useState(9709);
+  const [paperNum, setPaperNum] = useState(1);
+  const { rows, totalAttempted, totalMarksScored, totalMarksPossible, loading, error } = useTopicStats(
+    subjectCode,
+    paperNum,
+  );
   const [sort, setSort] = useState<"weakest" | "strongest">("weakest");
   const [startingDrill, setStartingDrill] = useState(false);
+
+  const currentSubject = getSubject(subjectCode);
+  const currentPaper = getPaper(subjectCode, paperNum);
+
+  function handleSubjectChange(nextCode: number) {
+    const subj = getSubject(nextCode);
+    setSubjectCode(nextCode);
+    setPaperNum(subj.papers[0].paper);
+  }
 
   async function startDrill(weakestValues: string[]) {
     setStartingDrill(true);
@@ -31,7 +46,33 @@ export function Progress() {
       <NavRail />
 
       <main className="max-w-[1400px] px-10 pb-[70px] pt-[34px] max-[760px]:px-4 max-[760px]:pb-24 max-[760px]:pt-5">
-        <h1 className="mb-1.5 font-display text-[28px] font-semibold">Progress</h1>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <h1 className="font-display text-[28px] font-semibold">Progress</h1>
+          <div className="flex flex-wrap gap-2">
+            <select
+              value={subjectCode}
+              onChange={(e) => handleSubjectChange(Number(e.target.value))}
+              className="cursor-pointer rounded-lg border border-line bg-surface px-3 py-2 font-body text-sm font-medium text-ink"
+            >
+              {SYLLABUS_SUBJECTS.map((s) => (
+                <option key={s.code} value={s.code}>
+                  {s.name} ({s.code})
+                </option>
+              ))}
+            </select>
+            <select
+              value={paperNum}
+              onChange={(e) => setPaperNum(Number(e.target.value))}
+              className="cursor-pointer rounded-lg border border-line bg-surface px-3 py-2 font-body text-sm font-medium text-ink"
+            >
+              {currentSubject.papers.map((p) => (
+                <option key={p.paper} value={p.paper}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
 
         {loading && <p className="text-graphite">Loading your stats…</p>}
         {error && <p className="text-ember">{error}</p>}
@@ -39,6 +80,7 @@ export function Progress() {
         {!loading && !error && rows && (
           <ProgressContent
             rows={rows}
+            componentTitle={`${currentSubject.name} ${currentSubject.code} ${currentPaper.shortName}`}
             totalAttempted={totalAttempted}
             totalMarksScored={totalMarksScored}
             totalMarksPossible={totalMarksPossible}
@@ -54,9 +96,10 @@ export function Progress() {
 }
 
 function ProgressContent({
-  rows, totalAttempted, totalMarksScored, totalMarksPossible, sort, onSort, onStartDrill, startingDrill,
+  rows, componentTitle, totalAttempted, totalMarksScored, totalMarksPossible, sort, onSort, onStartDrill, startingDrill,
 }: {
   rows: TopicRow[];
+  componentTitle: string;
   totalAttempted: number;
   totalMarksScored: number;
   totalMarksPossible: number;
@@ -74,7 +117,7 @@ function ProgressContent({
   return (
     <>
       <p className="mb-[30px] text-[15px] text-graphite">
-        You've attempted {doneQ} of the {totalQ} mathematics questions in the bank.
+        You've attempted {doneQ} of the {totalQ} {componentTitle} questions in the bank.
       </p>
 
       <div className="grid grid-cols-[minmax(0,1.5fr)_minmax(320px,0.9fr)] items-start gap-[46px] max-[1120px]:grid-cols-1">
