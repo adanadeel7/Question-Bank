@@ -88,7 +88,9 @@ async function getQuestionHandler(req: Request, res: Response) {
     });
   }
 
-  const { code, paper, topics, sessions, variants, from, to, unseen } = result.data;
+  const { code, paper, topics, sessions, variants, from, to, unseen, page, limit } = result.data;
+  const pageNum = page ?? 1;
+  const limitNum = limit ?? 100;
   // Students only ever see reviewed questions
   const filter: QueryFilter<typeof Question> = { state: "reviewed" };
 
@@ -131,12 +133,17 @@ async function getQuestionHandler(req: Request, res: Response) {
     }
 
     const questions = await Question.find(filter)
-      .select("-marking_scheme -correctOption")
-      .sort({ year: -1, variant: 1, question_number: 1 });
+      .select("-marking_scheme -correctOption -content.publicId")
+      .sort({ year: -1, variant: 1, question_number: 1 })
+      .skip((pageNum - 1) * limitNum)
+      .limit(limitNum)
+      .lean();
 
     return res.status(200).json({
       message: "Questions found",
       questions,
+      page: pageNum,
+      limit: limitNum,
     });
   } catch (error) {
     console.error("Get questions error:", error);
@@ -156,7 +163,9 @@ async function getAdminQuestionsHandler(req: Request, res: Response) {
     });
   }
 
-  const { code, paper, topics, sessions, variants, from, to, state } = result.data;
+  const { code, paper, topics, sessions, variants, from, to, state, page, limit } = result.data;
+  const pageNum = page ?? 1;
+  const limitNum = limit ?? 100;
   const filter: QueryFilter<typeof Question> = {};
 
   if (state) {
@@ -188,10 +197,16 @@ async function getAdminQuestionsHandler(req: Request, res: Response) {
   }
 
   try {
-    const questions = await Question.find(filter).sort({ createdAt: -1 });
+    const questions = await Question.find(filter)
+      .sort({ createdAt: -1 })
+      .skip((pageNum - 1) * limitNum)
+      .limit(limitNum)
+      .lean();
     return res.status(200).json({
       message: "Questions found",
       questions,
+      page: pageNum,
+      limit: limitNum,
     });
   } catch (error) {
     console.error("Admin get questions error:", error);
@@ -243,7 +258,7 @@ async function getPublicCatalogHandler(_req: Request, res: Response) {
       ]),
       Question.findOne({ state: "reviewed" })
         .sort({ year: -1, createdAt: -1 })
-        .select("subject code paper year session variant question_number topic marks text content marking_scheme")
+        .select("subject code paper year session variant question_number questionType topic marks text content.url marking_scheme.url")
         .lean(),
     ]);
 
@@ -351,11 +366,17 @@ async function getMarkingSchemeHandler(req: Request, res: Response) {
       });
     }
 
+    const ms = question.marking_scheme?.url
+      ? req.user?.role === "admin"
+        ? question.marking_scheme
+        : { url: question.marking_scheme.url }
+      : null;
+
     return res.status(200).json({
       message: "Marking scheme found",
       questionType: question.questionType ?? "structured",
       correctOption: question.correctOption,
-      marking_scheme: question.marking_scheme ?? null,
+      marking_scheme: ms,
       marks: question.marks,
     });
   } catch (error) {

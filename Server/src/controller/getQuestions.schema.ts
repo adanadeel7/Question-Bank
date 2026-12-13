@@ -32,6 +32,8 @@ const getQuestionsSchema = z.object({
     .optional()
     .transform((v) => v === "true"),
   state: z.enum(["cropped", "tagged", "reviewed"]).optional(),
+  page: optionalInt(1, 10000),
+  limit: optionalInt(1, 100),
 });
 
 export { getQuestionsSchema };

@@ -48,6 +48,9 @@ async function tryRefreshAccessToken(): Promise<string | null> {
       const res = await fetch(`${API_URL}/auth/refresh`, {
         method: "POST",
         credentials: "include",
+        headers: {
+          "X-Requested-With": "fetch",
+        },
       });
       if (!res.ok) {
         if (res.status === 401) {
@@ -81,6 +84,7 @@ async function request<T>(
     ...options,
     credentials: "include",
     headers: {
+      "X-Requested-With": "fetch",
       ...(isFormData ? {} : { "Content-Type": "application/json" }),
       ...(currentAccessToken ? { Authorization: `Bearer ${currentAccessToken}` } : {}),
       ...options.headers,
@@ -152,8 +156,9 @@ export function logoutRequest() {
 }
 
 export function verifyEmailRequest(token: string) {
-  return request<{ message: string }>(`/auth/verify-email?token=${encodeURIComponent(token)}`, {
-    method: "GET",
+  return request<{ message: string }>("/auth/verify-email", {
+    method: "POST",
+    body: JSON.stringify({ token }),
   });
 }
 
@@ -190,8 +195,11 @@ export function updateProfileRequest(body: {
   });
 }
 
-export function deleteAccountRequest() {
-  return request<{ message: string }>("/me", { method: "DELETE" });
+export function deleteAccountRequest(body: { password?: string; confirmEmail?: string }) {
+  return request<{ message: string }>("/me", {
+    method: "DELETE",
+    body: JSON.stringify(body),
+  });
 }
 
 export type QuestionType = "structured" | "mcq";
@@ -311,7 +319,12 @@ export function getMarkingSchemeRequest(questionId: string) {
   }>(`/questions/${questionId}/marking-scheme`, { method: "GET" });
 }
 
-export function createAttemptRequest(body: { question: string; marksScored: number; timeTaken: number }) {
+export function createAttemptRequest(body: {
+  question: string;
+  marksScored?: number;
+  selectedOption?: McqOption;
+  timeTaken: number;
+}) {
   return request<{ message: string; attempt: { _id: string; marksScored: number; timeTaken: number } }>(
     "/attempts",
     { method: "POST", body: JSON.stringify(body) },

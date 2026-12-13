@@ -90,7 +90,7 @@ export function PracticeSession() {
       try {
         await createAttemptRequest({
           question: q._id,
-          marksScored: score,
+          ...(isMcq && selectedOption ? { selectedOption } : { marksScored: score }),
           timeTaken: Math.round((Date.now() - questionStartedAt) / 1000),
         });
       } catch (err) {

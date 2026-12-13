@@ -17,6 +17,7 @@ export function ProfileSettings() {
   const [pwState, setPwState] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const [pwError, setPwError] = useState("");
   const [deleteState, setDeleteState] = useState<"idle" | "confirming" | "deleting">("idle");
+  const [deleteConfirmInput, setDeleteConfirmInput] = useState("");
   const [deleteError, setDeleteError] = useState("");
 
   useEffect(() => {
@@ -56,10 +57,17 @@ export function ProfileSettings() {
 
   async function handleDeleteAccount() {
     if (deleteState === "deleting") return;
+    if (!deleteConfirmInput.trim()) {
+      setDeleteError("Enter your current password (or email if you signed in with Google) to confirm.");
+      return;
+    }
     setDeleteState("deleting");
     setDeleteError("");
     try {
-      await deleteAccount();
+      const isEmail = deleteConfirmInput.trim().toLowerCase() === (user?.email ?? "").toLowerCase();
+      await deleteAccount(
+        isEmail ? { confirmEmail: deleteConfirmInput.trim() } : { password: deleteConfirmInput },
+      );
       navigate("/");
     } catch (err) {
       setDeleteState("confirming");
@@ -196,24 +204,38 @@ export function ProfileSettings() {
                   </button>
                 )}
                 {(deleteState === "confirming" || deleteState === "deleting") && (
-                  <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2.5">
-                    <button
-                      type="button"
-                      disabled={deleteState === "deleting"}
-                      onClick={handleDeleteAccount}
-                      className="cursor-pointer rounded-lg border-none bg-ember px-[18px] py-3 font-body text-[15px] font-semibold text-cobalt-ink disabled:opacity-50"
-                    >
-                      {deleteState === "deleting" ? "Deleting…" : "Yes, delete everything"}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={deleteState === "deleting"}
-                      onClick={() => setDeleteState("idle")}
-                      className="cursor-pointer rounded-lg border border-line bg-transparent px-[18px] py-3 font-body text-[15px] font-medium text-ink hover:border-graphite"
-                    >
-                      Keep my account
-                    </button>
-                    <span className="text-sm text-graphite">This is immediate. There is no grace period.</span>
+                  <div className="flex flex-col gap-3">
+                    <input
+                      type="password"
+                      value={deleteConfirmInput}
+                      onChange={(e) => setDeleteConfirmInput(e.target.value)}
+                      placeholder="Current password (or your email for Google accounts)"
+                      autoComplete="current-password"
+                      className="max-w-[380px] rounded-lg border border-line bg-surface px-3.5 py-2.5 font-body text-sm text-ink focus:border-ember focus:outline-none"
+                    />
+                    <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2.5">
+                      <button
+                        type="button"
+                        disabled={deleteState === "deleting" || !deleteConfirmInput.trim()}
+                        onClick={handleDeleteAccount}
+                        className="cursor-pointer rounded-lg border-none bg-ember px-[18px] py-3 font-body text-[15px] font-semibold text-cobalt-ink disabled:opacity-50"
+                      >
+                        {deleteState === "deleting" ? "Deleting…" : "Yes, delete everything"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={deleteState === "deleting"}
+                        onClick={() => {
+                          setDeleteState("idle");
+                          setDeleteConfirmInput("");
+                          setDeleteError("");
+                        }}
+                        className="cursor-pointer rounded-lg border border-line bg-transparent px-[18px] py-3 font-body text-[15px] font-medium text-ink hover:border-graphite"
+                      >
+                        Keep my account
+                      </button>
+                      <span className="text-sm text-graphite">This is immediate. There is no grace period.</span>
+                    </div>
                   </div>
                 )}
                 {deleteError && <p className="mt-3 text-sm text-ember">{deleteError}</p>}

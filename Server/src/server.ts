@@ -14,9 +14,23 @@ const REQUIRED_ENV_VARS = [
 ];
 
 function validateEnv() {
-  const missing = REQUIRED_ENV_VARS.filter((key) => !process.env[key]);
+  const isProd = process.env.NODE_ENV === "production" || Boolean(process.env.RENDER);
+  const required = isProd ? [...REQUIRED_ENV_VARS, "APP_URL"] : REQUIRED_ENV_VARS;
+  const missing = required.filter((key) => !process.env[key]);
   if (missing.length > 0) {
     throw new Error(`Missing required environment variables: ${missing.join(", ")}`);
+  }
+
+  if (isProd && process.env.APP_URL) {
+    let parsed: URL;
+    try {
+      parsed = new URL(process.env.APP_URL);
+    } catch {
+      throw new Error("APP_URL must be a valid URL");
+    }
+    if (parsed.protocol !== "https:") {
+      throw new Error("APP_URL must use https:// in production");
+    }
   }
 }
 

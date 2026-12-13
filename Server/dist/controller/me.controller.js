@@ -8,12 +8,17 @@ const userStats_models_js_1 = require("../models/userStats.models.js");
 const User_models_js_1 = require("../models/User.models.js");
 const Attempt_models_js_1 = require("../models/Attempt.models.js");
 const History_models_js_1 = require("../models/History.models.js");
+const hash_js_1 = require("../libs/hash.js");
 const auth_controllers_js_1 = require("./auth.controllers.js");
 const updateProfileSchema = zod_1.z.object({
     name: zod_1.z.string().trim().min(3).max(100).optional(),
     examSession: zod_1.z.string().trim().min(1).max(60).optional(),
     subjects: zod_1.z.array(zod_1.z.string().trim().min(1).max(20)).min(1).max(10).optional(),
     onboardingCompleted: zod_1.z.boolean().optional(),
+});
+const deleteAccountSchema = zod_1.z.object({
+    password: zod_1.z.string().min(1).max(72).optional(),
+    confirmEmail: zod_1.z.string().email().max(254).optional(),
 });
 async function getMyStatsHandler(req, res) {
     try {
@@ -63,8 +68,40 @@ async function updateMyProfileHandler(req, res) {
     }
 }
 async function deleteMyAccountHandler(req, res) {
+    const parsed = deleteAccountSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid confirmation payload" });
+    }
     try {
         const userId = req.user.id;
+        const userDoc = await User_models_js_1.User.findById(userId);
+        if (!userDoc) {
+            return res.status(404).json({ message: "User not found" });
+        }
+        if (userDoc.role === "admin") {
+            return res.status(403).json({
+                message: "Admin accounts cannot be self-deleted via this endpoint.",
+            });
+        }
+        if (userDoc.password) {
+            if (!parsed.data.password) {
+                return res.status(400).json({
+                    message: "Please enter your current password to confirm account deletion.",
+                });
+            }
+            const ok = await (0, hash_js_1.checkPassword)(parsed.data.password, userDoc.password);
+            if (!ok) {
+                return res.status(403).json({ message: "Incorrect password." });
+            }
+        }
+        else {
+            const confirmed = parsed.data.confirmEmail?.toLowerCase().trim();
+            if (!confirmed || confirmed !== userDoc.email.toLowerCase()) {
+                return res.status(400).json({
+                    message: "Please type your email address to confirm account deletion.",
+                });
+            }
+        }
         await Promise.all([
             Attempt_models_js_1.Attempt.deleteMany({ user: userId }),
             History_models_js_1.History.deleteMany({ user: userId }),

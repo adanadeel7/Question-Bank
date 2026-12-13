@@ -24,5 +24,7 @@ const getQuestionsSchema = zod_1.z.object({
         .optional()
         .transform((v) => v === "true"),
     state: zod_1.z.enum(["cropped", "tagged", "reviewed"]).optional(),
+    page: optionalInt(1, 10000),
+    limit: optionalInt(1, 100),
 });
 exports.getQuestionsSchema = getQuestionsSchema;

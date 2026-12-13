@@ -20,7 +20,7 @@ app.use((_req: Request, res: Response, next: NextFunction) => {
   res.setHeader("X-Frame-Options", "DENY");
   res.setHeader("Referrer-Policy", "no-referrer");
   res.setHeader("X-XSS-Protection", "0");
-  if (process.env.NODE_ENV === "production") {
+  if (process.env.NODE_ENV === "production" || Boolean(process.env.RENDER)) {
     res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
   }
   next();
@@ -30,8 +30,9 @@ const allowedOrigin = process.env.APP_URL?.replace(/\/+$/, "");
 
 app.use(
   cors({
-    origin: allowedOrigin,
+    origin: allowedOrigin || false,
     credentials: true,
+    allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With"],
   }),
 );
 app.use(express.json({ limit: "100kb" }));
@@ -58,7 +59,6 @@ app.get("/health", (_req, res) => {
 });
 
 app.use("/auth", authLimiter, authRouter);
-app.use("/api/auth", authLimiter, authRouter);
 app.use("/admin/questions", questionRouter);
 app.use("/questions", userquestionRouter);
 app.use("/attempts", attemptRouter);

@@ -53,6 +53,12 @@ def upload_matched_questions(
     ms_by_qnum = {int(item["question_number"]): item for item in ms_data["questions"]}
 
     api_url = os.getenv("API_URL", "http://localhost:8000").rstrip("/")
+    if not api_url.startswith("https://") and not (
+        api_url.startswith("http://localhost") or api_url.startswith("http://127.0.0.1")
+    ):
+        raise ValueError(
+            f"Refusing to send admin credentials over plaintext HTTP to remote host: {api_url}. Use https://."
+        )
     token: str | None = None
     if not dry_run:
         email = os.getenv("ADMIN_EMAIL")
@@ -136,6 +142,12 @@ def upload_mcq_questions(
         raise ValueError("QP manifest is missing parsed Cambridge metadata.")
 
     api_url = os.getenv("API_URL", "http://localhost:8000").rstrip("/")
+    if not api_url.startswith("https://") and not (
+        api_url.startswith("http://localhost") or api_url.startswith("http://127.0.0.1")
+    ):
+        raise ValueError(
+            f"Refusing to send admin credentials over plaintext HTTP to remote host: {api_url}. Use https://."
+        )
     token: str | None = None
     if not dry_run:
         email = os.getenv("ADMIN_EMAIL")

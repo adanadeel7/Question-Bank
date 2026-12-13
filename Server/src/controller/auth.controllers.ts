@@ -5,6 +5,7 @@ import {
   loginSchema,
   forgotPasswordSchema,
   resendVerificationSchema,
+  verifyEmailSchema,
   resetPasswordSchema,
 } from "./auth.schema.js";
 import jwt from "jsonwebtoken";
@@ -17,12 +18,27 @@ import {
   verifyRefreshToken,
 } from "../libs/token.js";
 
+// Precomputed valid bcrypt cost-12 hash used to equalize login timing when account doesn't exist
+const DUMMY_BCRYPT_HASH =
+  "$2b$12$C6UzMDM.H6dfI/f/IKxGhu6/7e2xQ4a1b5Y9yR8V7n8W0kY6K1q2e";
+
 function getJwtAccessSecret(): string {
   const secret = process.env.JWT_ACCESS_SECRET;
   if (!secret) {
     throw new Error("JWT_ACCESS_SECRET is not defined in environment variables");
   }
   return secret;
+}
+
+// Separate key for email verification tokens (never reuses raw JWT_ACCESS_SECRET)
+function getEmailVerifySecret(): string {
+  if (process.env.JWT_VERIFY_SECRET) {
+    return process.env.JWT_VERIFY_SECRET;
+  }
+  return crypto
+    .createHmac("sha256", getJwtAccessSecret())
+    .update("question-bank:email-verify:v1")
+    .digest("hex");
 }
 
 function getAppURL(): string {
@@ -36,7 +52,6 @@ function hashToken(token: string): string {
 function getRefreshCookieOptions() {
   const isProd = process.env.NODE_ENV === "production" || Boolean(process.env.RENDER);
   const sameSiteEnv = process.env.COOKIE_SAME_SITE as "lax" | "none" | "strict" | undefined;
-  // Cross-site deploys (e.g. Vercel/Netlify frontend + Render backend) require SameSite=None + Secure
   const sameSite = sameSiteEnv ?? (isProd ? "none" : "lax");
   return {
     httpOnly: true,
@@ -46,14 +61,43 @@ function getRefreshCookieOptions() {
   };
 }
 
-// Short-lived single-use OAuth exchange codes (60s TTL) so Google sign-in works
-// even in browsers that block cross-site third-party cookies on /auth/refresh.
+// Bounded per-email cooldown (60s) to prevent email bombing on reset/verification endpoints
+const MAX_COOLDOWN_ENTRIES = 2000;
+const EMAIL_COOLDOWN_MS = 60 * 1000;
+const emailCooldowns = new Map<string, number>();
+
+function isEmailOnCooldown(key: string): boolean {
+  const now = Date.now();
+  const expiresAt = emailCooldowns.get(key);
+  if (expiresAt && expiresAt > now) {
+    return true;
+  }
+  if (emailCooldowns.size >= MAX_COOLDOWN_ENTRIES) {
+    for (const [k, exp] of emailCooldowns.entries()) {
+      if (exp <= now) emailCooldowns.delete(k);
+    }
+    if (emailCooldowns.size >= MAX_COOLDOWN_ENTRIES) {
+      const oldestKey = emailCooldowns.keys().next().value;
+      if (oldestKey) emailCooldowns.delete(oldestKey);
+    }
+  }
+  emailCooldowns.set(key, now + EMAIL_COOLDOWN_MS);
+  return false;
+}
+
+// Bounded short-lived single-use OAuth exchange codes (60s TTL, max 500 entries)
+const MAX_OAUTH_CODES = 500;
 const oauthExchangeCodes = new Map<string, { userId: string; expiresAt: number }>();
 
 function issueOAuthExchangeCode(userId: string): string {
   const now = Date.now();
   for (const [key, entry] of oauthExchangeCodes.entries()) {
     if (entry.expiresAt <= now) oauthExchangeCodes.delete(key);
+  }
+  while (oauthExchangeCodes.size >= MAX_OAUTH_CODES) {
+    const oldestKey = oauthExchangeCodes.keys().next().value;
+    if (!oldestKey) break;
+    oauthExchangeCodes.delete(oldestKey);
   }
   const rawCode = crypto.randomBytes(32).toString("hex");
   oauthExchangeCodes.set(hashToken(rawCode), {
@@ -93,7 +137,7 @@ function createVerifyUrl(userId: string): string {
       sub: userId,
       purpose: "email-verify",
     },
-    getJwtAccessSecret(),
+    getEmailVerifySecret(),
     {
       expiresIn: "1d",
       algorithm: "HS256",
@@ -129,8 +173,10 @@ async function registerHandler(req: Request, res: Response) {
     const existingUser = await User.findOne({ email: normalizedEmail });
 
     if (existingUser) {
-      return res.status(400).json({
-        message: "User already exists",
+      // Equalize timing and avoid explicit account enumeration
+      await hashPassword(password);
+      return res.status(201).json({
+        message: "If this email is eligible, a verification link has been sent.",
       });
     }
 
@@ -147,25 +193,10 @@ async function registerHandler(req: Request, res: Response) {
       await sendVerificationEmail(newlyCreatedUser.email, newlyCreatedUser.id);
     } catch (emailError) {
       console.error("Failed to send verification email:", emailError);
-      return res.status(201).json({
-        message: "Account created, but verification email could not be sent. Please request a new link.",
-        user: {
-          id: newlyCreatedUser.id,
-          name: newlyCreatedUser.name,
-          email: newlyCreatedUser.email,
-          isEmailVerified: newlyCreatedUser.isEmailVerified,
-        },
-      });
     }
 
     return res.status(201).json({
-      message: "User registered",
-      user: {
-        id: newlyCreatedUser.id,
-        name: newlyCreatedUser.name,
-        email: newlyCreatedUser.email,
-        isEmailVerified: newlyCreatedUser.isEmailVerified,
-      },
+      message: "If this email is eligible, a verification link has been sent.",
     });
   } catch (error) {
     console.error("Register error:", error);
@@ -190,6 +221,10 @@ async function resendVerificationHandler(req: Request, res: Response) {
     "If an unverified account with this email exists, a verification link has been sent.";
 
   try {
+    if (isEmailOnCooldown(`verify:${normalizedEmail}`)) {
+      return res.status(200).json({ message: genericMessage });
+    }
+
     const user = await User.findOne({ email: normalizedEmail });
 
     if (user && !user.isEmailVerified) {
@@ -204,16 +239,17 @@ async function resendVerificationHandler(req: Request, res: Response) {
 }
 
 async function verifyEmailHandler(req: Request, res: Response) {
-  const token = typeof req.query.token === "string" ? req.query.token : undefined;
-
-  if (!token) {
-    return res.status(400).json({ message: "Verification token is missing" });
+  const result = verifyEmailSchema.safeParse(req.body);
+  if (!result.success) {
+    return res.status(400).json({ message: "Verification token is missing or invalid" });
   }
+
+  const { token } = result.data;
 
   try {
     let payload: { sub: string; purpose?: string };
     try {
-      payload = jwt.verify(token, getJwtAccessSecret(), {
+      payload = jwt.verify(token, getEmailVerifySecret(), {
         algorithms: ["HS256"],
       }) as { sub: string; purpose?: string };
     } catch {
@@ -263,6 +299,8 @@ async function loginHandler(req: Request, res: Response) {
     const user = await User.findOne({ email: normalizedEmail });
 
     if (!user || !user.password) {
+      // Equalize bcrypt timing to prevent timing-based account enumeration
+      await checkPassword(password, DUMMY_BCRYPT_HASH);
       return res.status(400).json({
         message: "Invalid email or password",
       });
@@ -331,10 +369,8 @@ async function refreshHandler(req: Request, res: Response) {
       return res.status(401).json({ message: "Refresh token invalidated" });
     }
 
-    // Refresh token rotation & reuse detection
     const presentedHash = hashToken(token);
     if (user.refreshTokenHash && user.refreshTokenHash !== presentedHash) {
-      // Possible token theft/reuse: revoke all sessions for this user
       user.tokenVersion = Number(user.tokenVersion) + 1;
       user.refreshTokenHash = undefined;
       await user.save();
@@ -403,6 +439,10 @@ async function forgotPasswordhandler(req: Request, res: Response) {
     "If an account with this email exists, we will send you a reset link.";
 
   try {
+    if (isEmailOnCooldown(`reset:${normalizedEmail}`)) {
+      return res.json({ message: genericMessage });
+    }
+
     const user = await User.findOne({ email: normalizedEmail });
 
     if (!user) {
@@ -513,7 +553,7 @@ async function googleAuthStartHandler(_req: Request, res: Response) {
   const state = crypto.randomBytes(32).toString("hex");
   res.cookie("oauthState", state, {
     ...getOAuthStateCookieOptions(),
-    maxAge: 10 * 60 * 1000, // 10 minutes
+    maxAge: 10 * 60 * 1000,
   });
 
   const params = new URLSearchParams({
@@ -560,7 +600,6 @@ async function googleAuthCallback(req: Request, res: Response) {
   }
 
   try {
-    // 1. Exchange authorization code for Google access token
     const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -583,7 +622,6 @@ async function googleAuthCallback(req: Request, res: Response) {
       return redirectWithError("Could not complete Google sign-in.");
     }
 
-    // 2. Fetch verified user profile from Google
     const profileRes = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
       headers: { Authorization: `Bearer ${tokenData.access_token}` },
     });
@@ -607,15 +645,28 @@ async function googleAuthCallback(req: Request, res: Response) {
     const normalizedEmail = profile.email.toLowerCase().trim();
     const displayName = (profile.name?.trim() || normalizedEmail.split("@")[0]).slice(0, 100);
 
-    // 3. Find existing user by googleId or email, or create a new student account
     let user = await User.findOne({ googleId: profile.sub });
     let isNewUser = false;
 
     if (!user) {
       user = await User.findOne({ email: normalizedEmail });
       if (user) {
-        user.googleId = profile.sub;
-        user.isEmailVerified = true;
+        if (!user.isEmailVerified) {
+          // Prevent pre-account takeover: wipe any unverified attacker-set password
+          user.set("password", undefined);
+          user.set("resetPassword", undefined);
+          user.set("resetPasswordExpires", undefined);
+          user.tokenVersion = Number(user.tokenVersion) + 1;
+          user.googleId = profile.sub;
+          user.isEmailVerified = true;
+        } else if (user.password || user.role === "admin") {
+          // Do not silently auto-link verified password/admin accounts without password re-auth
+          return redirectWithError(
+            "An account with this email already exists. Please sign in with your email and password.",
+          );
+        } else {
+          user.googleId = profile.sub;
+        }
       } else {
         isNewUser = true;
         user = new User({
@@ -629,7 +680,6 @@ async function googleAuthCallback(req: Request, res: Response) {
       }
     }
 
-    // 4. Issue rotated refresh token cookie AND a 60s single-use exchange code
     const refreshToken = createRefreshToken(user.id, Number(user.tokenVersion), user.role);
     user.refreshTokenHash = hashToken(refreshToken);
     await user.save();
@@ -658,7 +708,7 @@ async function googleExchangeHandler(req: Request, res: Response) {
 
   const codeHash = hashToken(code);
   const entry = oauthExchangeCodes.get(codeHash);
-  oauthExchangeCodes.delete(codeHash); // single-use
+  oauthExchangeCodes.delete(codeHash);
 
   if (!entry || entry.expiresAt <= Date.now()) {
     return res.status(401).json({ message: "OAuth sign-in code expired. Please try again." });

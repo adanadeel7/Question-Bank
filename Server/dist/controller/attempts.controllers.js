@@ -15,31 +15,48 @@ async function createAttemptHandler(req, res) {
                 errors: result.error.flatten(),
             });
         }
-        const { question, marksScored, timeTaken } = result.data;
+        const { question, marksScored, selectedOption, timeTaken } = result.data;
         const questionDoc = await Questions_models_js_1.Question.findOne({ _id: question, state: "reviewed" });
         if (!questionDoc) {
             return res.status(404).json({
                 message: "Question not found",
             });
         }
-        if (marksScored > questionDoc.marks) {
-            return res.status(400).json({
-                message: `marksScored cannot exceed the question's marks (${questionDoc.marks})`,
-            });
+        let finalMarksScored;
+        if (questionDoc.questionType === "mcq" && questionDoc.correctOption) {
+            if (!selectedOption) {
+                return res.status(400).json({
+                    message: "selectedOption is required for MCQ questions",
+                });
+            }
+            finalMarksScored = selectedOption === questionDoc.correctOption ? questionDoc.marks : 0;
+        }
+        else {
+            if (marksScored === undefined) {
+                return res.status(400).json({
+                    message: "marksScored is required for structured questions",
+                });
+            }
+            if (marksScored > questionDoc.marks) {
+                return res.status(400).json({
+                    message: `marksScored cannot exceed the question's marks (${questionDoc.marks})`,
+                });
+            }
+            finalMarksScored = marksScored;
         }
         const attempt = await Attempt_models_js_1.Attempt.create({
             user: req.user.id,
             question,
-            marksScored,
+            marksScored: finalMarksScored,
             timeTaken,
         });
         await userStats_models_js_1.UserStats.findOneAndUpdate({ user: req.user.id }, {
             $inc: {
                 totalAttempted: 1,
-                totalMarksScored: marksScored,
+                totalMarksScored: finalMarksScored,
                 totalMarksPossible: questionDoc.marks,
                 [`topics.${questionDoc.topic}.attempted`]: 1,
-                [`topics.${questionDoc.topic}.marksScored`]: marksScored,
+                [`topics.${questionDoc.topic}.marksScored`]: finalMarksScored,
                 [`topics.${questionDoc.topic}.marksPossible`]: questionDoc.marks,
             },
         }, { upsert: true });
@@ -47,12 +64,12 @@ async function createAttemptHandler(req, res) {
             await History_models_js_1.History.create({
                 user: req.user.id,
                 question,
-                marksScored,
+                marksScored: finalMarksScored,
                 timeTaken,
             });
         }
         catch (historyError) {
-            console.log("History write failed (non-fatal):", historyError);
+            console.error("History write failed (non-fatal):", historyError);
         }
         return res.status(201).json({
             message: "Attempt recorded",
@@ -60,7 +77,7 @@ async function createAttemptHandler(req, res) {
         });
     }
     catch (error) {
-        console.log(error);
+        console.error("Create attempt error:", error);
         return res.status(500).json({
             message: "Internal Error",
         });

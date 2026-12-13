@@ -4,6 +4,7 @@ import { UserStats } from "../models/userStats.models.js";
 import { User } from "../models/User.models.js";
 import { Attempt } from "../models/Attempt.models.js";
 import { History } from "../models/History.models.js";
+import { checkPassword } from "../libs/hash.js";
 import { formatUser, getRefreshCookieOptions } from "./auth.controllers.js";
 
 const updateProfileSchema = z.object({
@@ -11,6 +12,11 @@ const updateProfileSchema = z.object({
   examSession: z.string().trim().min(1).max(60).optional(),
   subjects: z.array(z.string().trim().min(1).max(20)).min(1).max(10).optional(),
   onboardingCompleted: z.boolean().optional(),
+});
+
+const deleteAccountSchema = z.object({
+  password: z.string().min(1).max(72).optional(),
+  confirmEmail: z.string().email().max(254).optional(),
 });
 
 async function getMyStatsHandler(req: Request, res: Response) {
@@ -71,8 +77,42 @@ async function updateMyProfileHandler(req: Request, res: Response) {
 }
 
 async function deleteMyAccountHandler(req: Request, res: Response) {
+  const parsed = deleteAccountSchema.safeParse(req.body ?? {});
+  if (!parsed.success) {
+    return res.status(400).json({ message: "Invalid confirmation payload" });
+  }
+
   try {
     const userId = req.user!.id;
+    const userDoc = await User.findById(userId);
+    if (!userDoc) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    if (userDoc.role === "admin") {
+      return res.status(403).json({
+        message: "Admin accounts cannot be self-deleted via this endpoint.",
+      });
+    }
+
+    if (userDoc.password) {
+      if (!parsed.data.password) {
+        return res.status(400).json({
+          message: "Please enter your current password to confirm account deletion.",
+        });
+      }
+      const ok = await checkPassword(parsed.data.password, userDoc.password);
+      if (!ok) {
+        return res.status(403).json({ message: "Incorrect password." });
+      }
+    } else {
+      const confirmed = parsed.data.confirmEmail?.toLowerCase().trim();
+      if (!confirmed || confirmed !== userDoc.email.toLowerCase()) {
+        return res.status(400).json({
+          message: "Please type your email address to confirm account deletion.",
+        });
+      }
+    }
 
     await Promise.all([
       Attempt.deleteMany({ user: userId }),

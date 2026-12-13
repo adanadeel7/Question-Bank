@@ -27,7 +27,7 @@ interface AuthContextValue {
     subjects?: string[];
     onboardingCompleted?: boolean;
   }) => Promise<ApiUser>;
-  deleteAccount: () => Promise<void>;
+  deleteAccount: (body: { password?: string; confirmEmail?: string }) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -106,8 +106,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return data.user;
   }
 
-  async function deleteAccount() {
-    await deleteAccountRequest();
+  async function deleteAccount(body: { password?: string; confirmEmail?: string }) {
+    await deleteAccountRequest(body);
     setUser(null);
     setAccessToken(null);
     setApiAccessToken(null);

@@ -22,15 +22,16 @@ app.use((_req, res, next) => {
     res.setHeader("X-Frame-Options", "DENY");
     res.setHeader("Referrer-Policy", "no-referrer");
     res.setHeader("X-XSS-Protection", "0");
-    if (process.env.NODE_ENV === "production") {
+    if (process.env.NODE_ENV === "production" || Boolean(process.env.RENDER)) {
         res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
     }
     next();
 });
 const allowedOrigin = process.env.APP_URL?.replace(/\/+$/, "");
 app.use((0, cors_1.default)({
-    origin: allowedOrigin,
+    origin: allowedOrigin || false,
     credentials: true,
+    allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With"],
 }));
 app.use(express_1.default.json({ limit: "100kb" }));
 app.use((0, cookie_parser_1.default)());
@@ -51,7 +52,6 @@ app.get("/health", (_req, res) => {
     res.json({ status: "ok" });
 });
 app.use("/auth", authLimiter, auth_routes_js_1.default);
-app.use("/api/auth", authLimiter, auth_routes_js_1.default);
 app.use("/admin/questions", createQuestionAdmin_routes_js_1.default);
 app.use("/questions", createQuestionUser_js_1.default);
 app.use("/attempts", attempts_routes_js_1.default);
