@@ -87,6 +87,24 @@ SYLLABUS_TOPICS: dict[tuple[int, int], tuple[str, list[str]]] = {
             "astronomy-cosmology",
         ],
     ),
+    (9701, 1): (
+        "Chemistry 9701 Paper 1 (AS Multiple Choice)",
+        [
+            "atomic-structure",
+            "atoms-molecules-stoichiometry",
+            "chemical-bonding",
+            "states-of-matter",
+            "chemical-energetics",
+            "electrochemistry",
+            "equilibria",
+            "reaction-kinetics",
+            "periodicity",
+            "group-2",
+            "group-17",
+            "nitrogen-sulfur",
+            "organic-chemistry-as",
+        ],
+    ),
     (9701, 2): (
         "Chemistry 9701 Paper 2 (AS Structured Questions)",
         [

@@ -51,6 +51,7 @@ app.get("/health", (_req, res) => {
     res.json({ status: "ok" });
 });
 app.use("/auth", authLimiter, auth_routes_js_1.default);
+app.use("/api/auth", authLimiter, auth_routes_js_1.default);
 app.use("/admin/questions", createQuestionAdmin_routes_js_1.default);
 app.use("/questions", createQuestionUser_js_1.default);
 app.use("/attempts", attempts_routes_js_1.default);
