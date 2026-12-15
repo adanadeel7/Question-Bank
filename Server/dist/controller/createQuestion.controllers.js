@@ -151,7 +151,10 @@ async function getAdminQuestionsHandler(req, res) {
     const pageNum = page ?? 1;
     const limitNum = limit ?? 100;
     const filter = {};
-    if (state) {
+    if (state === "unreviewed") {
+        filter.state = { $ne: "reviewed" };
+    }
+    else if (state) {
         filter.state = state;
     }
     if (code !== undefined) {
@@ -182,16 +185,24 @@ async function getAdminQuestionsHandler(req, res) {
             filter.year.$lte = to;
     }
     try {
-        const questions = await Questions_models_js_1.Question.find(filter)
-            .sort({ createdAt: -1 })
-            .skip((pageNum - 1) * limitNum)
-            .limit(limitNum)
-            .lean();
+        const [questions, total, reviewedCount] = await Promise.all([
+            Questions_models_js_1.Question.find(filter)
+                .sort({ createdAt: -1 })
+                .skip((pageNum - 1) * limitNum)
+                .limit(limitNum)
+                .lean(),
+            Questions_models_js_1.Question.countDocuments(filter),
+            Questions_models_js_1.Question.countDocuments({ ...filter, state: "reviewed" }),
+        ]);
         return res.status(200).json({
             message: "Questions found",
             questions,
+            total,
+            reviewedCount,
+            unreviewedCount: total - reviewedCount,
             page: pageNum,
             limit: limitNum,
+            totalPages: Math.max(1, Math.ceil(total / limitNum)),
         });
     }
     catch (error) {

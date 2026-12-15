@@ -21,6 +21,7 @@ SUBJECT_MAP = {
     9702: "Physics",
     9701: "Chemistry",
     9618: "Computer Science",
+    9609: "Business",
     9231: "Further Mathematics",
 }
 

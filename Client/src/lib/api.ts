@@ -271,7 +271,9 @@ export interface GetQuestionsParams {
   from?: number;
   to?: number;
   unseen?: boolean;
-  state?: "cropped" | "tagged" | "reviewed";
+  state?: "cropped" | "tagged" | "reviewed" | "unreviewed";
+  page?: number;
+  limit?: number;
 }
 
 function buildQuestionQuery(params: GetQuestionsParams): string {
@@ -285,6 +287,8 @@ function buildQuestionQuery(params: GetQuestionsParams): string {
   if (params.to !== undefined) qs.set("to", String(params.to));
   if (params.unseen !== undefined) qs.set("unseen", String(params.unseen));
   if (params.state !== undefined) qs.set("state", params.state);
+  if (params.page !== undefined) qs.set("page", String(params.page));
+  if (params.limit !== undefined) qs.set("limit", String(params.limit));
   return qs.toString();
 }
 
@@ -295,9 +299,20 @@ export function getQuestionsRequest(params: GetQuestionsParams) {
   );
 }
 
+export interface AdminQuestionsResponse {
+  message: string;
+  questions: ApiQuestion[];
+  total?: number;
+  reviewedCount?: number;
+  unreviewedCount?: number;
+  page?: number;
+  limit?: number;
+  totalPages?: number;
+}
+
 export function getAdminQuestionsRequest(params: GetQuestionsParams = {}) {
   const qs = buildQuestionQuery(params);
-  return request<{ message: string; questions: ApiQuestion[] }>(
+  return request<AdminQuestionsResponse>(
     `/admin/questions${qs ? `?${qs}` : ""}`,
     { method: "GET" },
   );

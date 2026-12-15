@@ -1,17 +1,21 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { getAdminQuestionsRequest, type ApiQuestion } from "../../lib/api";
+import { getAdminQuestionsRequest } from "../../lib/api";
 
 export function AdminDashboard() {
-  const [questions, setQuestions] = useState<ApiQuestion[] | null>(null);
+  const [counts, setCounts] = useState<{ total: number; reviewed: number; inReview: number } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
     let cancelled = false;
-    getAdminQuestionsRequest({})
+    getAdminQuestionsRequest({ limit: 1 })
       .then((res) => {
-        if (!cancelled) setQuestions(res.questions);
+        if (cancelled) return;
+        const total = res.total ?? res.questions.length;
+        const reviewed = res.reviewedCount ?? res.questions.filter((q) => q.state === "reviewed").length;
+        const inReview = res.unreviewedCount ?? Math.max(0, total - reviewed);
+        setCounts({ total, reviewed, inReview });
       })
       .catch((err) => {
         if (!cancelled) setError(err instanceof Error ? err.message : "Could not load questions");
@@ -24,9 +28,9 @@ export function AdminDashboard() {
     };
   }, []);
 
-  const total = questions?.length ?? 0;
-  const reviewed = questions?.filter((q) => q.state === "reviewed").length ?? 0;
-  const inReview = total - reviewed;
+  const total = counts?.total ?? 0;
+  const reviewed = counts?.reviewed ?? 0;
+  const inReview = counts?.inReview ?? 0;
   const reviewPct = total > 0 ? Math.round((reviewed / total) * 100) : 0;
 
   return (

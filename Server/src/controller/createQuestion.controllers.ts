@@ -168,7 +168,9 @@ async function getAdminQuestionsHandler(req: Request, res: Response) {
   const limitNum = limit ?? 100;
   const filter: QueryFilter<typeof Question> = {};
 
-  if (state) {
+  if (state === "unreviewed") {
+    filter.state = { $ne: "reviewed" };
+  } else if (state) {
     filter.state = state;
   }
   if (code !== undefined) {
@@ -197,16 +199,25 @@ async function getAdminQuestionsHandler(req: Request, res: Response) {
   }
 
   try {
-    const questions = await Question.find(filter)
-      .sort({ createdAt: -1 })
-      .skip((pageNum - 1) * limitNum)
-      .limit(limitNum)
-      .lean();
+    const [questions, total, reviewedCount] = await Promise.all([
+      Question.find(filter)
+        .sort({ createdAt: -1 })
+        .skip((pageNum - 1) * limitNum)
+        .limit(limitNum)
+        .lean(),
+      Question.countDocuments(filter),
+      Question.countDocuments({ ...filter, state: "reviewed" }),
+    ]);
+
     return res.status(200).json({
       message: "Questions found",
       questions,
+      total,
+      reviewedCount,
+      unreviewedCount: total - reviewedCount,
       page: pageNum,
       limit: limitNum,
+      totalPages: Math.max(1, Math.ceil(total / limitNum)),
     });
   } catch (error) {
     console.error("Admin get questions error:", error);

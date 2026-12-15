@@ -23,9 +23,10 @@ def save_uploaded_set(state_file: Path, uploaded: set[str]) -> None:
     state_file.write_text(json.dumps(sorted(uploaded), indent=2), encoding="utf-8")
 
 
-def find_pairs(folder: Path) -> list[tuple[Path, Path]]:
+def find_pairs(folder: Path, code_filter: str | None = None) -> list[tuple[Path, Path]]:
     pairs: list[tuple[Path, Path]] = []
-    for qp in sorted(folder.glob("*_qp_*.pdf")):
+    pattern = f"{code_filter}_*_qp_*.pdf" if code_filter else "*_qp_*.pdf"
+    for qp in sorted(folder.glob(pattern)):
         ms_name = qp.name.replace("_qp_", "_ms_")
         ms = qp.with_name(ms_name)
         if ms.exists():
@@ -35,13 +36,17 @@ def find_pairs(folder: Path) -> list[tuple[Path, Path]]:
     return pairs
 
 
-def run_batch(folder_path: str | Path, model: str = "gemini-3.5-flash-lite") -> None:
+def run_batch(
+    folder_path: str | Path,
+    model: str = "gemini-3.5-flash-lite",
+    code_filter: str | None = None,
+) -> None:
     folder = Path(folder_path).resolve()
     out_root = Path(__file__).parent / "output"
     state_file = out_root / "uploaded_papers.json"
     uploaded = load_uploaded_set(state_file)
 
-    pairs = find_pairs(folder)
+    pairs = find_pairs(folder, code_filter=code_filter)
     pending = [(qp, ms) for qp, ms in pairs if qp.stem not in uploaded]
 
     print(f"Found {len(pairs)} matched QP+MS pairs ({len(uploaded)} already uploaded, {len(pending)} to process).\n")
@@ -97,5 +102,16 @@ def run_batch(folder_path: str | Path, model: str = "gemini-3.5-flash-lite") -> 
 
 
 if __name__ == "__main__":
-    target = sys.argv[1] if len(sys.argv) >= 2 else str(Path(__file__).parent / "sample_papers")
-    run_batch(target)
+    args = sys.argv[1:]
+    code_filter: str | None = None
+    positional: list[str] = []
+    i = 0
+    while i < len(args):
+        if args[i] == "--code" and i + 1 < len(args):
+            code_filter = args[i + 1]
+            i += 2
+        else:
+            positional.append(args[i])
+            i += 1
+    target = positional[0] if positional else str(Path(__file__).parent / "sample_papers")
+    run_batch(target, code_filter=code_filter)

@@ -23,7 +23,7 @@ export function AdminIngestionQueue() {
 
   useEffect(() => {
     let cancelled = false;
-    getAdminQuestionsRequest({})
+    getAdminQuestionsRequest({ state: "unreviewed", limit: 1000 })
       .then((res) => {
         if (!cancelled) {
           setQueue(res.questions.filter((q) => q.state !== "reviewed"));

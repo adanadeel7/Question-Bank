@@ -12,6 +12,9 @@ const STATE_COLOR: Record<string, string> = {
 export function AdminBrowseQuestions() {
   const navigate = useNavigate();
   const [questions, setQuestions] = useState<ApiQuestion[] | null>(null);
+  const [totalCount, setTotalCount] = useState<number>(0);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [topicFilter, setTopicFilter] = useState("All topics");
@@ -21,9 +24,22 @@ export function AdminBrowseQuestions() {
 
   useEffect(() => {
     let cancelled = false;
-    getAdminQuestionsRequest({})
+    setLoading(true);
+    setError("");
+    getAdminQuestionsRequest({
+      page,
+      limit: 100,
+      topics: topicFilter === "All topics" ? undefined : [topicFilter],
+      state:
+        stateFilter === "All states"
+          ? undefined
+          : (stateFilter as "cropped" | "tagged" | "reviewed"),
+    })
       .then((res) => {
-        if (!cancelled) setQuestions(res.questions);
+        if (cancelled) return;
+        setQuestions(res.questions);
+        setTotalCount(res.total ?? res.questions.length);
+        setTotalPages(res.totalPages ?? 1);
       })
       .catch((err) => {
         if (!cancelled) setError(err instanceof Error ? err.message : "Could not load questions");
@@ -34,17 +50,14 @@ export function AdminBrowseQuestions() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [page, topicFilter, stateFilter]);
 
   const filtered = useMemo(() => {
     if (!questions) return [];
-    return questions
-      .filter((q) => topicFilter === "All topics" || q.topic === topicFilter)
-      .filter((q) => stateFilter === "All states" || q.state === stateFilter)
-      .sort((a, b) => a.year - b.year || a.question_number - b.question_number);
-  }, [questions, topicFilter, stateFilter]);
+    return [...questions].sort((a, b) => b.year - a.year || a.question_number - b.question_number);
+  }, [questions]);
 
-  const states = questions ? Array.from(new Set(questions.map((q) => q.state))) : [];
+  const states = ["cropped", "tagged", "reviewed"];
 
   function handleEdit(q: ApiQuestion) {
     navigate(`/admin/questions/${q._id}/edit`, { state: { question: q } });
@@ -96,11 +109,11 @@ export function AdminBrowseQuestions() {
           <h1 className="font-display text-2xl font-semibold">All questions</h1>
           {questions && (
             <span className="text-[13px] text-admin-graphite [font-variant-numeric:tabular-nums]">
-              {filtered.length} of {questions.length}
+              Showing {filtered.length} of {totalCount} (Page {page} of {totalPages})
             </span>
           )}
         </div>
-        <p className="mb-5 text-[13px] text-admin-graphite">Mathematics 9709, Paper 1 — every question currently in the bank.</p>
+        <p className="mb-5 text-[13px] text-admin-graphite">Every question currently in the bank across all subjects and components.</p>
 
         {loading && <p className="text-admin-graphite">Loading…</p>}
         {error && <p className="text-ember">{error}</p>}
@@ -111,7 +124,10 @@ export function AdminBrowseQuestions() {
             <div className="mb-4 flex flex-wrap gap-2">
               <select
                 value={topicFilter}
-                onChange={(e) => setTopicFilter(e.target.value)}
+                onChange={(e) => {
+                  setTopicFilter(e.target.value);
+                  setPage(1);
+                }}
                 className="cursor-pointer border border-admin-line bg-surface px-2.5 py-2 text-sm font-medium"
               >
                 {["All topics", ...TOPIC_OPTIONS.map((t) => t.value)].map((v) => (
@@ -120,7 +136,10 @@ export function AdminBrowseQuestions() {
               </select>
               <select
                 value={stateFilter}
-                onChange={(e) => setStateFilter(e.target.value)}
+                onChange={(e) => {
+                  setStateFilter(e.target.value);
+                  setPage(1);
+                }}
                 className="cursor-pointer border border-admin-line bg-surface px-2.5 py-2 text-sm font-medium"
               >
                 {["All states", ...states].map((s) => <option key={s} value={s}>{s}</option>)}
@@ -143,7 +162,7 @@ export function AdminBrowseQuestions() {
                   <div key={q._id} className="grid grid-cols-[64px_1fr_140px_70px_90px_auto] items-center gap-3 border-b border-admin-line py-2.5">
                     <img src={q.content.url} alt="" className="h-10 w-14 border border-admin-line object-cover" />
                     <span className="text-sm font-medium [font-variant-numeric:tabular-nums]">
-                      {q.code} P{q.variant} · {q.session} {q.year} · Q{q.question_number}
+                      {q.code} P{q.paper ?? 1}V{q.variant} · {q.session} {q.year} · Q{q.question_number}
                     </span>
                     <span className="text-sm">{topicLabel(q.topic)}</span>
                     <span className="text-right text-sm [font-variant-numeric:tabular-nums]">{q.marks}</span>
@@ -180,6 +199,30 @@ export function AdminBrowseQuestions() {
                     </div>
                   </div>
                 ))}
+              </div>
+            )}
+
+            {totalPages > 1 && (
+              <div className="mt-5 flex items-center justify-between gap-3 border-t border-admin-line pt-4">
+                <button
+                  type="button"
+                  disabled={page <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="cursor-pointer border border-admin-line bg-surface px-3.5 py-2 text-sm font-medium text-admin-ink hover:border-admin-graphite disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  Previous
+                </button>
+                <span className="text-sm text-admin-graphite [font-variant-numeric:tabular-nums]">
+                  Page {page} of {totalPages} ({totalCount} total)
+                </span>
+                <button
+                  type="button"
+                  disabled={page >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  className="cursor-pointer border border-admin-line bg-surface px-3.5 py-2 text-sm font-medium text-admin-ink hover:border-admin-graphite disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  Next
+                </button>
               </div>
             )}
           </>
