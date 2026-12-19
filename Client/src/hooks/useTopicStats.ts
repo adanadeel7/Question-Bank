@@ -48,11 +48,13 @@ export function useTopicStats(code = 9709, paper = 1) {
         }
 
         const merged: TopicRow[] = componentTopics.map((t) => {
-          const s = statsRes.stats.topics[t.value] ?? {
-            attempted: 0,
-            marksScored: 0,
-            marksPossible: 0,
-          };
+          const scopedKey = `${code}:${paper}:${t.value}`;
+          const s = statsRes.stats.topics[scopedKey] ??
+            statsRes.stats.topics[t.value] ?? {
+              attempted: 0,
+              marksScored: 0,
+              marksPossible: 0,
+            };
           return {
             name: t.label,
             value: t.value,

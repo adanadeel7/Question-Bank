@@ -120,6 +120,9 @@ def upload_matched_questions(
             created_id = resp.json().get("question", {}).get("_id", "?")
             print(f"  [OK] Q{qnum} uploaded as draft (id={created_id}, state=tagged)")
             uploaded += 1
+        elif resp.status_code == 409:
+            print(f"  [SKIP-DUP] Q{qnum} already exists in backend.")
+            skipped += 1
         else:
             print(f"  [FAIL] Q{qnum} ({resp.status_code}): {resp.text}")
             failed += 1
@@ -205,6 +208,9 @@ def upload_mcq_questions(
             created_id = resp.json().get("question", {}).get("_id", "?")
             print(f"  [OK MCQ] Q{qnum} uploaded (id={created_id}, answer={correct}, state=tagged)")
             uploaded += 1
+        elif resp.status_code == 409:
+            print(f"  [SKIP-DUP MCQ] Q{qnum} already exists in backend.")
+            skipped += 1
         else:
             print(f"  [FAIL MCQ] Q{qnum} ({resp.status_code}): {resp.text}")
             failed += 1

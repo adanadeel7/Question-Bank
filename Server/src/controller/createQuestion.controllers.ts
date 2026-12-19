@@ -6,6 +6,11 @@ import { createQuestionSchema, updateQuestionSchema } from "./createQuestion.sch
 import { uploadBufferToCloudinary, deleteFromCloudinary } from "../config/cloudinaryUpload.js";
 import { getQuestionsSchema } from "./getQuestions.schema.js";
 import { isAllowedImageBuffer } from "../middlewares/upload.middleware.js";
+import {
+  getCachedCatalog,
+  invalidateCatalogCache,
+  setCachedCatalog,
+} from "../services/catalogCache.js";
 import { QueryFilter } from "mongoose";
 
 const OBJECT_ID_REGEX = /^[0-9a-fA-F]{24}$/;
@@ -63,6 +68,8 @@ async function createQuestionHandler(req: Request, res: Response) {
       state: "tagged",
     });
 
+    invalidateCatalogCache();
+
     return res.status(201).json({
       message: "Question created",
       question,
@@ -70,6 +77,12 @@ async function createQuestionHandler(req: Request, res: Response) {
   } catch (error) {
     if (uploadedPublicIds.length > 0) {
       await Promise.allSettled(uploadedPublicIds.map((pid) => deleteFromCloudinary(pid)));
+    }
+    const mongoErr = error as { code?: number };
+    if (mongoErr?.code === 11000) {
+      return res.status(409).json({
+        message: "Question already exists for this subject, paper, year, session, variant, and number",
+      });
     }
     console.error("Create question error:", error);
     return res.status(500).json({
@@ -246,6 +259,11 @@ async function getAdminQuestionByIdHandler(req: Request, res: Response) {
 
 async function getPublicCatalogHandler(_req: Request, res: Response) {
   try {
+    const cached = getCachedCatalog<Record<string, unknown>>();
+    if (cached) {
+      return res.status(200).json(cached);
+    }
+
     const [topicAgg, sampleQuestion] = await Promise.all([
       Question.aggregate<{
         _id: { code: number; paper: number; topic: string };
@@ -343,12 +361,15 @@ async function getPublicCatalogHandler(_req: Request, res: Response) {
 
     const totalQuestions = subjects.reduce((sum, s) => sum + s.count, 0);
 
-    return res.status(200).json({
+    const payload = {
       totalQuestions,
       subjects,
       topics,
       sampleQuestion: sampleQuestion ?? null,
-    });
+    };
+    setCachedCatalog(payload);
+
+    return res.status(200).json(payload);
   } catch (error) {
     console.error("Public catalog error:", error);
     return res.status(500).json({ message: "Internal Error" });
@@ -419,6 +440,8 @@ async function reviewQuestionHandler(req: Request, res: Response) {
         message: "Question not found",
       });
     }
+
+    invalidateCatalogCache();
 
     return res.status(200).json({
       message: "Question marked reviewed",
@@ -514,6 +537,8 @@ async function updateQuestionHandler(req: Request, res: Response) {
       await Promise.allSettled(oldPublicIdsToDelete.map((pid) => deleteFromCloudinary(pid)));
     }
 
+    invalidateCatalogCache();
+
     return res.status(200).json({
       message: "Question updated",
       question,
@@ -554,6 +579,8 @@ async function deleteQuestionHandler(req: Request, res: Response) {
       toDelete.push(existing.marking_scheme.publicId);
     }
     await Promise.allSettled(toDelete.map((pid) => deleteFromCloudinary(pid)));
+
+    invalidateCatalogCache();
 
     return res.status(200).json({
       message: "Question deleted",

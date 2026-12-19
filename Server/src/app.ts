@@ -10,6 +10,7 @@ import userquestionRouter from "./routes/createQuestionUser.js";
 import attemptRouter from "./routes/attempts.routes.js";
 import meRouter from "./routes/me.routes.js";
 import historyRouter from "./routes/history.routes.js";
+import { SYLLABUS_SUBJECTS } from "./config/syllabus.js";
 
 const app = express();
 
@@ -56,7 +57,11 @@ const apiLimiter = rateLimit({
 app.use(apiLimiter);
 
 app.get("/health", (_req, res) => {
-  res.json({ status: "ok" });
+  res.json({
+    status: "ok",
+    commit: process.env.RENDER_GIT_COMMIT ?? null,
+    subjectsCount: SYLLABUS_SUBJECTS.length,
+  });
 });
 
 app.use("/auth", authLimiter, authRouter);

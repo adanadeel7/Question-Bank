@@ -1,11 +1,9 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.createAttemptHandler = createAttemptHandler;
-const Attempt_models_js_1 = require("../models/Attempt.models.js");
 const Questions_models_js_1 = require("../models/Questions.models.js");
-const userStats_models_js_1 = require("../models/userStats.models.js");
 const attempts_schema_js_1 = require("./attempts.schema.js");
-const History_models_js_1 = require("../models/History.models.js");
+const attempt_service_js_1 = require("../services/attempt.service.js");
 async function createAttemptHandler(req, res) {
     try {
         const result = attempts_schema_js_1.attemptSchema.safeParse(req.body);
@@ -22,61 +20,22 @@ async function createAttemptHandler(req, res) {
                 message: "Question not found",
             });
         }
-        let finalMarksScored;
-        if (questionDoc.questionType === "mcq" && questionDoc.correctOption) {
-            if (!selectedOption) {
-                return res.status(400).json({
-                    message: "selectedOption is required for MCQ questions",
-                });
-            }
-            finalMarksScored = selectedOption === questionDoc.correctOption ? questionDoc.marks : 0;
-        }
-        else {
-            if (marksScored === undefined) {
-                return res.status(400).json({
-                    message: "marksScored is required for structured questions",
-                });
-            }
-            if (marksScored > questionDoc.marks) {
-                return res.status(400).json({
-                    message: `marksScored cannot exceed the question's marks (${questionDoc.marks})`,
-                });
-            }
-            finalMarksScored = marksScored;
-        }
-        const attempt = await Attempt_models_js_1.Attempt.create({
-            user: req.user.id,
-            question,
-            marksScored: finalMarksScored,
+        const finalMarksScored = (0, attempt_service_js_1.gradeAttempt)(questionDoc, { marksScored, selectedOption });
+        const attempt = await (0, attempt_service_js_1.recordAttempt)({
+            userId: req.user.id,
+            questionDoc,
+            finalMarksScored,
             timeTaken,
         });
-        await userStats_models_js_1.UserStats.findOneAndUpdate({ user: req.user.id }, {
-            $inc: {
-                totalAttempted: 1,
-                totalMarksScored: finalMarksScored,
-                totalMarksPossible: questionDoc.marks,
-                [`topics.${questionDoc.topic}.attempted`]: 1,
-                [`topics.${questionDoc.topic}.marksScored`]: finalMarksScored,
-                [`topics.${questionDoc.topic}.marksPossible`]: questionDoc.marks,
-            },
-        }, { upsert: true });
-        try {
-            await History_models_js_1.History.create({
-                user: req.user.id,
-                question,
-                marksScored: finalMarksScored,
-                timeTaken,
-            });
-        }
-        catch (historyError) {
-            console.error("History write failed (non-fatal):", historyError);
-        }
         return res.status(201).json({
             message: "Attempt recorded",
             attempt,
         });
     }
     catch (error) {
+        if (error instanceof attempt_service_js_1.AttemptValidationError) {
+            return res.status(error.statusCode).json({ message: error.message });
+        }
         console.error("Create attempt error:", error);
         return res.status(500).json({
             message: "Internal Error",

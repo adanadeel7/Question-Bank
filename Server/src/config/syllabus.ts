@@ -1,4 +1,4 @@
-import syllabusData from "./syllabus.json" with { type: "json" };
+import syllabusData from "./syllabus.json";
 
 export interface SyllabusTopic {
   value: string;

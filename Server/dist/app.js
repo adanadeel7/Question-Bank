@@ -15,6 +15,7 @@ const createQuestionUser_js_1 = __importDefault(require("./routes/createQuestion
 const attempts_routes_js_1 = __importDefault(require("./routes/attempts.routes.js"));
 const me_routes_js_1 = __importDefault(require("./routes/me.routes.js"));
 const history_routes_js_1 = __importDefault(require("./routes/history.routes.js"));
+const syllabus_js_1 = require("./config/syllabus.js");
 const app = (0, express_1.default)();
 app.set("trust proxy", 1);
 app.disable("x-powered-by");
@@ -50,7 +51,11 @@ const apiLimiter = (0, express_rate_limit_1.default)({
 });
 app.use(apiLimiter);
 app.get("/health", (_req, res) => {
-    res.json({ status: "ok" });
+    res.json({
+        status: "ok",
+        commit: process.env.RENDER_GIT_COMMIT ?? null,
+        subjectsCount: syllabus_js_1.SYLLABUS_SUBJECTS.length,
+    });
 });
 app.use("/auth", authLimiter, auth_routes_js_1.default);
 app.use("/admin/questions", createQuestionAdmin_routes_js_1.default);

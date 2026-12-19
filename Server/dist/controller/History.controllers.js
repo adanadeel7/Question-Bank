@@ -1,7 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.historyHandler = historyHandler;
-const History_models_js_1 = require("../models/History.models.js");
+const Attempt_models_js_1 = require("../models/Attempt.models.js");
 const MAX_HISTORY_LIMIT = 100;
 const DEFAULT_HISTORY_LIMIT = 50;
 async function historyHandler(req, res) {
@@ -13,7 +13,8 @@ async function historyHandler(req, res) {
             : DEFAULT_HISTORY_LIMIT;
         const page = Number.isInteger(rawPage) && rawPage >= 1 ? rawPage : 1;
         const skip = (page - 1) * limit;
-        const findUser = await History_models_js_1.History.find({ user: req.user.id })
+        // Serve directly from Attempt (single source of truth; no duplicate History writes)
+        const entries = await Attempt_models_js_1.Attempt.find({ user: req.user.id })
             .sort({ createdAt: -1 })
             .skip(skip)
             .limit(limit)
@@ -21,7 +22,7 @@ async function historyHandler(req, res) {
             .lean();
         return res.status(200).json({
             message: "History found",
-            history: findUser,
+            history: entries,
             page,
             limit,
         });

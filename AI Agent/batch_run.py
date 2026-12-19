@@ -82,7 +82,7 @@ def run_batch(
                 stats = upload_matched_questions(qp_manifest, ms_manifest, dry_run=False)
             total_uploaded += stats["uploaded"]
 
-            if stats["failed"] == 0 and stats["uploaded"] > 0:
+            if stats["failed"] == 0 and (stats["uploaded"] > 0 or stats["skipped"] > 0):
                 uploaded.add(qp.stem)
                 save_uploaded_set(state_file, uploaded)
                 print(f"  [DONE] Marked {qp.stem} as uploaded.\n")
