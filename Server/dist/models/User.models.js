@@ -68,5 +68,9 @@ const Userschema = new mongoose_1.default.Schema({
         type: Boolean,
         default: false
     },
+    bookmarks: {
+        type: [{ type: mongoose_1.default.Schema.Types.ObjectId, ref: "Question" }],
+        default: []
+    },
 }, { timestamps: true });
 exports.User = mongoose_1.default.model("User", Userschema);

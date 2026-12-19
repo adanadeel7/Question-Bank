@@ -10,9 +10,14 @@ export function TopicBrowse() {
   const [activeCode, setActiveCode] = useState<number>(9709);
 
   useEffect(() => {
+    const prevTitle = document.title;
+    document.title = "Cambridge A-Level Syllabus Topics & Past Paper Catalog — Questionbank";
     getPublicCatalogRequest()
       .then((data) => setCatalog(data))
       .catch(() => setCatalog({ totalQuestions: 0, topics: [], sampleQuestion: null }));
+    return () => {
+      document.title = prevTitle;
+    };
   }, []);
 
   const subjects = SYLLABUS_SUBJECTS.map((subj) => {
@@ -80,10 +85,10 @@ export function TopicBrowse() {
         <div className="grid grid-cols-[minmax(0,1fr)_300px] items-end gap-14 border-b border-line pb-[30px] max-[900px]:grid-cols-1 max-[900px]:gap-[22px]">
           <div>
             <h1 className="mb-3.5 max-w-none font-display text-[40px] font-semibold leading-[1.1] tracking-[-0.4px] max-[900px]:text-[34px] max-[600px]:text-[28px]">
-              Cambridge A-Level syllabus catalog
+              Cambridge A-Level topical past-paper catalog
             </h1>
-            <p className="max-w-[54ch] text-[17px] leading-[1.6] text-graphite">
-              {SYLLABUS_SUBJECTS.map((s) => `${s.name} (${s.code})`).join(", ")}. Counts update automatically as questions pass review.
+            <p className="max-w-[56ch] text-[17px] leading-[1.6] text-graphite">
+              Browse reviewed past-paper questions by syllabus topic and paper component for {SYLLABUS_SUBJECTS.map((s) => `${s.name} (${s.code})`).join(", ")}. Live counts update as new papers pass human review.
             </p>
           </div>
           <div className="flex flex-col gap-3.5">

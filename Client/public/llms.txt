@@ -1,0 +1,22 @@
+# Questionbank
+
+> Free Cambridge International AS & A-Level topical past-paper question bank (2016–2026) with official marking schemes, Paper 1 MCQs, mistake redo drills, and exam-pace tracking.
+
+## Canonical Pages
+- [Home](https://questionbank.adancodes.dev/): Live sample question, subject coverage overview, and topical practice workflow.
+- [Full Syllabus Catalog](https://questionbank.adancodes.dev/browse): Public index of all supported Cambridge A-Level subjects, paper components, and syllabus topics with live question counts.
+
+## Supported Cambridge International AS & A-Level Syllabuses
+- Mathematics (9709): Paper 1 (Pure 1), Paper 3 (Pure 3), Paper 4 (Mechanics), Paper 5 (Probability & Statistics 1)
+- Physics (9702): Paper 1 (AS Multiple Choice), Paper 2 (AS Structured), Paper 4 (A-Level Structured)
+- Chemistry (9701): Paper 1 (AS Multiple Choice), Paper 2 (AS Structured), Paper 4 (A-Level Structured)
+- Computer Science (9618): Paper 1 (Theory Fundamentals), Paper 2 (Problem-solving & Programming)
+- Business (9609): Paper 1 (Business Concepts 1), Paper 2 (AS Data Response), Paper 3 (Business Decision-Making), Paper 4 (Business Strategy)
+
+## Core Features (100% Free)
+- Filter official past-paper questions by subject, paper component, syllabus topic, exam series (Feb/Mar, May/June, Oct/Nov), year range, paper variant, keyword, and empirical difficulty.
+- Practise structured, essay, and Paper 1 MCQ questions with full-screen zoom, keyboard shortcuts, and official Cambridge marking schemes.
+- Track topic mastery %, exam pace (minutes per mark vs. Cambridge target), 1-click mistake redo drills, revision bookmarks, and printable worksheets.
+
+## Editorial Standards
+Every cropped question, mark allocation, and syllabus topic tag is human-reviewed against official Cambridge exam papers before publishing to students. Questionbank is an independent study tool and is not affiliated with or endorsed by Cambridge Assessment International Education.

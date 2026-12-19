@@ -4,6 +4,8 @@ import {
   getMyStatsHandler,
   updateMyProfileHandler,
   deleteMyAccountHandler,
+  getMyBookmarksHandler,
+  toggleBookmarkHandler,
 } from "../controller/me.controller.js";
 import { protect } from "../middlewares/auth.middleware.js";
 
@@ -18,6 +20,8 @@ const deleteAccountLimiter = rateLimit({
 });
 
 meRouter.get("/stats", protect, getMyStatsHandler);
+meRouter.get("/bookmarks", protect, getMyBookmarksHandler);
+meRouter.post("/bookmarks/:questionId", protect, toggleBookmarkHandler);
 meRouter.patch("/", protect, updateMyProfileHandler);
 meRouter.delete("/", protect, deleteAccountLimiter, deleteMyAccountHandler);
 

@@ -16,6 +16,7 @@ export interface UserInterface {
     examSession? : string;
     subjects? : string[];
     onboardingCompleted? : boolean;
+    bookmarks? : mongoose.Types.ObjectId[];
 
 }
 
@@ -96,6 +97,11 @@ const Userschema = new mongoose.Schema<UserInterface>({
     onboardingCompleted : {
         type : Boolean,
         default : false
+    },
+
+    bookmarks : {
+        type : [{ type : mongoose.Schema.Types.ObjectId, ref : "Question" }],
+        default : []
     },
 
 }, {timestamps : true})

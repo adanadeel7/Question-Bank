@@ -31,6 +31,12 @@ const getQuestionsSchema = z.object({
     .enum(["true", "false"])
     .optional()
     .transform((v) => v === "true"),
+  bookmarked: z
+    .enum(["true", "false"])
+    .optional()
+    .transform((v) => v === "true"),
+  difficulty: z.enum(["easy", "medium", "hard", "hardest"]).optional(),
+  q: z.string().trim().max(120).optional(),
   state: z.enum(["cropped", "tagged", "reviewed", "unreviewed"]).optional(),
   page: optionalInt(1, 10000),
   limit: optionalInt(1, 1000),

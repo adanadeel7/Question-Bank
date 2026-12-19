@@ -27,7 +27,13 @@ export function ImageLightbox({
   onClose,
 }: ImageLightboxProps) {
   const [zoom, setZoom] = useState(100);
+  const [prevActiveId, setPrevActiveId] = useState(activeId);
   const [fitMode, setFitMode] = useState<"width" | "contain">("width");
+
+  if (prevActiveId !== activeId) {
+    setPrevActiveId(activeId);
+    setZoom(100);
+  }
 
   const active = images.find((img) => img.id === activeId) ?? images[0];
 
@@ -38,10 +44,6 @@ export function ImageLightbox({
       document.body.style.overflow = prevOverflow;
     };
   }, []);
-
-  useEffect(() => {
-    setZoom(100);
-  }, [activeId]);
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {

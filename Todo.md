@@ -16,22 +16,19 @@
 ---
 
 ## Phase 1 — High-ROI Differentiators (Beat All 6 Competitors)
-- [ ] **1-Click Mistake Bank & Redo Drill**
+- [x] **1-Click Mistake Bank & Redo Drill**
   - Backend: `GET /questions/mistakes` returning questions where the user's latest attempt scored `< 70%`
   - Frontend: "Retry my mistakes" button on Dashboard & History (free — rivals charge £9.99/mo)
-- [ ] **Exam-Pace Coaching (`min/mark`)**
+- [x] **Exam-Pace Coaching (`min/mark`)**
   - Backend: Track `totalTimeTaken` and per-topic `timeTaken` in `UserStats`
   - Frontend: Compare student's `min/mark` against official Cambridge target (~`1.46 min/mark` on 9709 P1) and flag topics where accuracy is high but speed is too slow
-- [ ] **Snap-to-Mark AI Examiner (Gemini Vision)**
-  - Let students snap/upload a photo of their handwritten paper solution next to the official mark scheme
-  - Gemini Vision grades step-by-step against the official MS crop and explains `M1 / A1 / B1 / FT` mark awards and where marks were lost
-- [ ] **Empirical Difficulty ("A* Killer Questions")**
+- [x] **Empirical Difficulty ("A* Killer Questions")**
   - Backend: Track `attemptCount` and `avgScorePct` on each `Question` (updated incrementally on `POST /attempts`)
   - Frontend: Auto-computed Easy / Medium / Hard badges + 1-click **"Hardest 20% (A* Killer)"** filter in `TopicPicker`
-- [ ] **Instant Keyword Search + Printable Worksheet Mode**
+- [x] **Instant Keyword Search + Printable Worksheet Mode**
   - Add MongoDB text index on `Question.text` for fast search across all past papers
   - Add clean `@media print` / printable worksheet export (question pack + separate mark scheme)
-- [ ] **Bookmarks / Flag for Revision**
+- [x] **Bookmarks / Flag for Revision**
   - Allow students to star tricky questions and drill their bookmarked list before exams
 
 ---
@@ -78,6 +75,9 @@
 - [ ] **Step 3: Adaptive Teaching Loop (RL Policy + LLM Tutor)**
   - Combine the RL question selector with a Gemini-powered **Socratic Hint / Concept Explainer** that detects *which prerequisite sub-skill* caused a mistake and adapts the next question accordingly
   - Expose a lightweight Python FastAPI ML microservice (`POST /recommend-next`) called by `Server/` when building a student's daily drill
+- [ ] **Snap-to-Mark AI Examiner (Gemini Vision)** *(moved from Phase 1)*
+  - Let students snap/upload a photo of their handwritten paper solution next to the official mark scheme
+  - Gemini Vision grades step-by-step against the official MS crop and explains `M1 / A1 / B1 / FT` mark awards and where marks were lost
 
 
 

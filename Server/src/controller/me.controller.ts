@@ -34,6 +34,7 @@ async function getMyStatsHandler(req: Request, res: Response) {
           totalAttempted: 0,
           totalMarksScored: 0,
           totalMarksPossible: 0,
+          totalTimeTaken: 0,
         },
       });
     }
@@ -133,4 +134,59 @@ async function deleteMyAccountHandler(req: Request, res: Response) {
   }
 }
 
-export { getMyStatsHandler, updateMyProfileHandler, deleteMyAccountHandler };
+const OBJECT_ID_REGEX = /^[0-9a-fA-F]{24}$/;
+
+async function getMyBookmarksHandler(req: Request, res: Response) {
+  try {
+    const userDoc = await User.findById(req.user!.id).select("bookmarks").lean();
+    const bookmarks = (userDoc?.bookmarks ?? []).map((id) => String(id));
+    return res.status(200).json({ bookmarks });
+  } catch (error) {
+    console.error("Get bookmarks error:", error);
+    return res.status(500).json({ message: "Internal Error" });
+  }
+}
+
+async function toggleBookmarkHandler(req: Request, res: Response) {
+  try {
+    const questionId = String(req.params.questionId);
+    if (!OBJECT_ID_REGEX.test(questionId)) {
+      return res.status(400).json({ message: "Invalid question ID" });
+    }
+
+    const userDoc = await User.findById(req.user!.id).select("bookmarks");
+    if (!userDoc) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    const existing = (userDoc.bookmarks ?? []).map((id) => String(id));
+    const isBookmarked = existing.includes(questionId);
+
+    const updated = await User.findByIdAndUpdate(
+      req.user!.id,
+      isBookmarked
+        ? { $pull: { bookmarks: questionId } }
+        : { $addToSet: { bookmarks: questionId } },
+      { returnDocument: "after" },
+    )
+      .select("bookmarks")
+      .lean();
+
+    const bookmarks = (updated?.bookmarks ?? []).map((id) => String(id));
+    return res.status(200).json({
+      bookmarked: !isBookmarked,
+      bookmarks,
+    });
+  } catch (error) {
+    console.error("Toggle bookmark error:", error);
+    return res.status(500).json({ message: "Internal Error" });
+  }
+}
+
+export {
+  getMyStatsHandler,
+  updateMyProfileHandler,
+  deleteMyAccountHandler,
+  getMyBookmarksHandler,
+  toggleBookmarkHandler,
+};

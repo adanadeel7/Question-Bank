@@ -9,10 +9,15 @@ export function Progress() {
   const navigate = useNavigate();
   const [subjectCode, setSubjectCode] = useState(9709);
   const [paperNum, setPaperNum] = useState(1);
-  const { rows, totalAttempted, totalMarksScored, totalMarksPossible, loading, error } = useTopicStats(
-    subjectCode,
-    paperNum,
-  );
+  const {
+    rows,
+    totalAttempted,
+    totalMarksScored,
+    totalMarksPossible,
+    overallMinPerMark,
+    loading,
+    error,
+  } = useTopicStats(subjectCode, paperNum);
   const [sort, setSort] = useState<"weakest" | "strongest">("weakest");
   const [startingDrill, setStartingDrill] = useState(false);
 
@@ -28,7 +33,10 @@ export function Progress() {
   async function startDrill(weakestValues: string[]) {
     setStartingDrill(true);
     try {
-      const questions = await buildDrillQuestions(weakestValues, 8);
+      const questions = await buildDrillQuestions(weakestValues, 8, {
+        code: subjectCode,
+        paper: paperNum,
+      });
       if (questions.length === 0) {
         navigate("/topics");
         return;
@@ -84,6 +92,7 @@ export function Progress() {
             totalAttempted={totalAttempted}
             totalMarksScored={totalMarksScored}
             totalMarksPossible={totalMarksPossible}
+            overallMinPerMark={overallMinPerMark}
             sort={sort}
             onSort={setSort}
             onStartDrill={startDrill}
@@ -95,14 +104,26 @@ export function Progress() {
   );
 }
 
+const CAMBRIDGE_TARGET_MIN_PER_MARK = 1.46;
+
 function ProgressContent({
-  rows, componentTitle, totalAttempted, totalMarksScored, totalMarksPossible, sort, onSort, onStartDrill, startingDrill,
+  rows,
+  componentTitle,
+  totalAttempted,
+  totalMarksScored,
+  totalMarksPossible,
+  overallMinPerMark,
+  sort,
+  onSort,
+  onStartDrill,
+  startingDrill,
 }: {
   rows: TopicRow[];
   componentTitle: string;
   totalAttempted: number;
   totalMarksScored: number;
   totalMarksPossible: number;
+  overallMinPerMark: number | null;
   sort: "weakest" | "strongest";
   onSort: (s: "weakest" | "strongest") => void;
   onStartDrill: (values: string[]) => void;
@@ -143,18 +164,46 @@ function ProgressContent({
               Mastery equals marks earned divided by marks possible across attempted questions.
             </p>
             <div className="border-t border-line">
-              {sorted.map((m) => (
-                <div key={m.value} className="grid grid-cols-[172px_minmax(0,1fr)_118px] items-center gap-4 border-b border-line py-3 max-[760px]:grid-cols-[minmax(0,1fr)_auto]">
-                  <span className="min-w-0 text-sm font-medium">{m.name}</span>
-                  <div className="flex min-w-0 items-center gap-2.5 max-[760px]:hidden">
-                    <div className="h-[7px] flex-1 overflow-hidden bg-line">
-                      <div className="h-full" style={{ width: `${m.mastery}%`, background: "linear-gradient(90deg, #3B5BDB, #B85708)", backgroundSize: `${(10000 / Math.max(m.mastery, 1)).toFixed(0)}% 100%` }} />
+              {sorted.map((m) => {
+                const isSlowAccurate =
+                  m.minPerMark !== null &&
+                  m.mastery >= 70 &&
+                  m.minPerMark > CAMBRIDGE_TARGET_MIN_PER_MARK * 1.1;
+                return (
+                  <div key={m.value} className="grid grid-cols-[172px_minmax(0,1fr)_168px] items-center gap-4 border-b border-line py-3 max-[760px]:grid-cols-[minmax(0,1fr)_auto]">
+                    <div className="min-w-0">
+                      <span className="block text-sm font-medium">{m.name}</span>
+                      {isSlowAccurate && (
+                        <span className="text-[11px] font-medium text-ember">
+                          Accurate, pace slow ({m.minPerMark} min/m)
+                        </span>
+                      )}
                     </div>
-                    <span className="w-[26px] text-right font-display text-[13px] font-semibold [font-variant-numeric:tabular-nums]">{m.mastery}</span>
+                    <div className="flex min-w-0 items-center gap-2.5 max-[760px]:hidden">
+                      <div className="h-[7px] flex-1 overflow-hidden bg-line">
+                        <div className="h-full" style={{ width: `${m.mastery}%`, background: "linear-gradient(90deg, #3B5BDB, #B85708)", backgroundSize: `${(10000 / Math.max(m.mastery, 1)).toFixed(0)}% 100%` }} />
+                      </div>
+                      <span className="w-[30px] text-right font-display text-[13px] font-semibold [font-variant-numeric:tabular-nums]">{m.mastery}%</span>
+                    </div>
+                    <div className="text-right text-[13px] text-graphite [font-variant-numeric:tabular-nums]">
+                      <div>{m.attempted} of {m.total}</div>
+                      {m.minPerMark !== null && (
+                        <div
+                          className="text-[11px]"
+                          style={{
+                            color:
+                              m.minPerMark > CAMBRIDGE_TARGET_MIN_PER_MARK
+                                ? "var(--color-ember)"
+                                : "var(--color-graphite)",
+                          }}
+                        >
+                          {m.minPerMark} min/mark
+                        </div>
+                      )}
+                    </div>
                   </div>
-                  <span className="text-right text-[13px] text-graphite [font-variant-numeric:tabular-nums]">{m.attempted} of {m.total}</span>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </section>
         </div>
@@ -168,6 +217,31 @@ function ProgressContent({
             <div className="border-b border-line px-5 py-[18px]">
               <div className="font-display text-2xl font-semibold leading-none [font-variant-numeric:tabular-nums]">{marksPercent}%</div>
               <div className="mt-1.5 text-[13px] leading-[1.4] text-graphite">marks earned overall</div>
+            </div>
+            <div className="col-span-2 px-5 py-[16px]">
+              <div className="flex items-baseline justify-between gap-2">
+                <span
+                  className="font-display text-xl font-semibold leading-none [font-variant-numeric:tabular-nums]"
+                  style={{
+                    color:
+                      overallMinPerMark !== null && overallMinPerMark > CAMBRIDGE_TARGET_MIN_PER_MARK
+                        ? "var(--color-ember)"
+                        : "var(--color-ink)",
+                  }}
+                >
+                  {overallMinPerMark !== null ? `${overallMinPerMark} min/mark` : "—"}
+                </span>
+                <span className="text-xs text-graphite [font-variant-numeric:tabular-nums]">
+                  Target ≤ {CAMBRIDGE_TARGET_MIN_PER_MARK} min/mark
+                </span>
+              </div>
+              <div className="mt-1 text-[13px] text-graphite">
+                {overallMinPerMark === null
+                  ? "Complete timed attempts to track exam pace"
+                  : overallMinPerMark <= CAMBRIDGE_TARGET_MIN_PER_MARK
+                    ? "On pace for Cambridge exam timing"
+                    : "Slightly slower than exam pace — drill timed sets"}
+              </div>
             </div>
           </div>
 

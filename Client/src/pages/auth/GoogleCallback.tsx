@@ -6,24 +6,21 @@ export function GoogleCallback() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const { completeGoogleLogin } = useAuth();
-  const [error, setError] = useState("");
+  const code = params.get("code");
+  const [error, setError] = useState(() =>
+    code ? "" : "Missing Google sign-in code. Please try logging in again.",
+  );
   const exchangedRef = useRef(false);
 
   useEffect(() => {
-    if (exchangedRef.current) return;
+    if (!code || exchangedRef.current) return;
     exchangedRef.current = true;
 
-    const code = params.get("code");
     const nextRaw = params.get("next") || "/dashboard";
     const safeNext =
       nextRaw.startsWith("/") && !nextRaw.startsWith("//") && !nextRaw.startsWith("/\\")
         ? nextRaw
         : "/dashboard";
-
-    if (!code) {
-      setError("Missing Google sign-in code. Please try logging in again.");
-      return;
-    }
 
     completeGoogleLogin(code)
       .then(() => {
@@ -32,7 +29,7 @@ export function GoogleCallback() {
       .catch((err) => {
         setError(err instanceof Error ? err.message : "Could not complete Google sign-in.");
       });
-  }, [params, completeGoogleLogin, navigate]);
+  }, [code, params, completeGoogleLogin, navigate]);
 
   if (error) {
     return (

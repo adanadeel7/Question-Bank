@@ -8,6 +8,7 @@ const createQuestion_controllers_js_1 = require("../controller/createQuestion.co
 const auth_middleware_js_1 = require("../middlewares/auth.middleware.js");
 const userquestionRouter = express_1.default.Router();
 userquestionRouter.get("/catalog", createQuestion_controllers_js_1.getPublicCatalogHandler);
+userquestionRouter.get("/mistakes", auth_middleware_js_1.protect, createQuestion_controllers_js_1.getMistakeQuestionsHandler);
 userquestionRouter.get("/", auth_middleware_js_1.protect, createQuestion_controllers_js_1.getQuestionHandler);
 userquestionRouter.get("/:id/marking-scheme", auth_middleware_js_1.protect, createQuestion_controllers_js_1.getMarkingSchemeHandler);
 exports.default = userquestionRouter;

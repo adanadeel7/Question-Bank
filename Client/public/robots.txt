@@ -1,0 +1,14 @@
+User-agent: *
+Allow: /
+Allow: /browse
+Disallow: /admin
+Disallow: /dashboard
+Disallow: /practice
+Disallow: /topics
+Disallow: /progress
+Disallow: /history
+Disallow: /settings
+Disallow: /onboarding
+Disallow: /session
+
+Sitemap: https://questionbank.adancodes.dev/sitemap.xml

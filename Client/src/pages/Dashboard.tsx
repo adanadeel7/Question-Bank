@@ -1,8 +1,9 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { NavRail } from "../components/NavRail";
 import { useAuth } from "../context/AuthContext";
 import { useTopicStats, type TopicRow } from "../hooks/useTopicStats";
+import { getMistakeQuestionsRequest, type ApiQuestion } from "../lib/api";
 import { buildDrillQuestions } from "../lib/drill";
 import { SYLLABUS_SUBJECTS, getPaper, getSubject } from "../lib/syllabus";
 
@@ -28,6 +29,21 @@ export function Dashboard() {
   const [paperNum, setPaperNum] = useState<number>(() => getSubject(defaultSubjectCode).papers[0].paper);
   const { rows, catalog, loading, error } = useTopicStats(subjectCode, paperNum);
   const [startingDrill, setStartingDrill] = useState(false);
+  const [mistakes, setMistakes] = useState<ApiQuestion[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    getMistakeQuestionsRequest({ code: subjectCode, paper: paperNum, limit: 15 })
+      .then((res) => {
+        if (!cancelled) setMistakes(res.questions);
+      })
+      .catch(() => {
+        if (!cancelled) setMistakes([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [subjectCode, paperNum]);
 
   const currentSubject = getSubject(subjectCode);
   const currentPaper = getPaper(subjectCode, paperNum);
@@ -104,6 +120,12 @@ export function Dashboard() {
           <DashboardContent
             rows={rows}
             componentLabel={`${currentSubject.code} ${currentPaper.shortName}`}
+            mistakeCount={mistakes.length}
+            onRetryMistakes={() => {
+              if (mistakes.length > 0) {
+                navigate("/practice", { state: { questions: mistakes.slice(0, DRILL_LENGTH) } });
+              }
+            }}
             onStartDrill={startDrill}
             startingDrill={startingDrill}
           />
@@ -116,11 +138,15 @@ export function Dashboard() {
 function DashboardContent({
   rows,
   componentLabel,
+  mistakeCount,
+  onRetryMistakes,
   onStartDrill,
   startingDrill,
 }: {
   rows: TopicRow[];
   componentLabel: string;
+  mistakeCount: number;
+  onRetryMistakes: () => void;
   onStartDrill: (values: string[], limit?: number) => void;
   startingDrill: boolean;
 }) {
@@ -211,13 +237,22 @@ function DashboardContent({
               </div>
             </section>
 
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5 px-0.5 pt-4">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5 px-0.5 pt-4">
               <Link
                 to="/topics"
                 className="rounded-lg border border-line px-[18px] py-3 font-body text-[15px] font-medium text-ink hover:border-graphite focus-visible:outline focus-visible:outline-2 focus-visible:outline-cobalt"
               >
                 Custom session
               </Link>
+              {mistakeCount > 0 && (
+                <button
+                  type="button"
+                  onClick={onRetryMistakes}
+                  className="cursor-pointer rounded-lg border border-ember bg-transparent px-[18px] py-3 font-body text-[15px] font-medium text-ember transition-colors hover:bg-[rgba(184,87,8,.08)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-ember"
+                >
+                  Retry mistakes ({mistakeCount})
+                </button>
+              )}
               <span className="text-sm text-graphite">Filter by subject, component, topic, year, series, and variant.</span>
             </div>
           </>

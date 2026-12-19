@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { NavRail } from "../components/NavRail";
-import { getHistoryRequest, type ApiHistoryEntry } from "../lib/api";
+import {
+  getHistoryRequest,
+  getMistakeQuestionsRequest,
+  type ApiHistoryEntry,
+  type ApiQuestion,
+} from "../lib/api";
 import { TOPIC_OPTIONS, topicLabel } from "../lib/topics";
 
 const BANDS = [
@@ -26,7 +32,9 @@ function formatWhen(iso: string) {
 }
 
 export function History() {
+  const navigate = useNavigate();
   const [entries, setEntries] = useState<ApiHistoryEntry[] | null>(null);
+  const [mistakes, setMistakes] = useState<ApiQuestion[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [topic, setTopic] = useState("All topics");
@@ -34,9 +42,14 @@ export function History() {
 
   useEffect(() => {
     let cancelled = false;
-    getHistoryRequest()
-      .then((res) => {
-        if (!cancelled) setEntries(res.history);
+    Promise.all([
+      getHistoryRequest(),
+      getMistakeQuestionsRequest({ limit: 15 }).catch(() => ({ questions: [] as ApiQuestion[] })),
+    ])
+      .then(([res, mRes]) => {
+        if (cancelled) return;
+        setEntries(res.history);
+        setMistakes(mRes.questions);
       })
       .catch((err) => {
         if (!cancelled) setError(err instanceof Error ? err.message : "Could not load your history");
@@ -82,10 +95,21 @@ export function History() {
       <NavRail />
 
       <main className="max-w-[1240px] px-10 pb-[70px] pt-[34px] max-[760px]:px-4 max-[760px]:pb-24 max-[760px]:pt-5">
-        <div className="mb-1 flex flex-wrap items-baseline gap-x-[22px] gap-y-3">
-          <h1 className="font-display text-[28px] font-semibold">History</h1>
-          {entries && (
-            <span className="text-[15px] text-graphite [font-variant-numeric:tabular-nums]">{rows.length} of {entries.length} attempts</span>
+        <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-[22px] gap-y-3">
+          <div className="flex flex-wrap items-baseline gap-x-[22px] gap-y-1">
+            <h1 className="font-display text-[28px] font-semibold">History</h1>
+            {entries && (
+              <span className="text-[15px] text-graphite [font-variant-numeric:tabular-nums]">{rows.length} of {entries.length} attempts</span>
+            )}
+          </div>
+          {mistakes.length > 0 && (
+            <button
+              type="button"
+              onClick={() => navigate("/practice", { state: { questions: mistakes.slice(0, 10) } })}
+              className="cursor-pointer rounded-lg border border-ember bg-transparent px-4 py-2 font-body text-sm font-medium text-ember transition-colors hover:bg-[rgba(184,87,8,.08)]"
+            >
+              Retry my mistakes ({mistakes.length})
+            </button>
           )}
         </div>
         <p className="mb-[22px] text-[15px] text-graphite">Attempts from the past 72 hours, newest first.</p>

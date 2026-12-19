@@ -23,7 +23,12 @@ export function AdminIngestionQueue() {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
   const [noteColor, setNoteColor] = useState("var(--color-admin-graphite)");
-  const [startedAt] = useState(() => Date.now());
+  const [elapsedMins, setElapsedMins] = useState(1);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setElapsedMins((m) => m + 1), 60000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -61,8 +66,7 @@ export function AdminIngestionQueue() {
 
   const q = queue.length > 0 ? queue[i % queue.length] : null;
   const totalSession = queue.length + approved;
-  const mins = Math.max(1, Math.round((Date.now() - startedAt) / 60000));
-  const rate = (approved / mins).toFixed(1);
+  const rate = (approved / elapsedMins).toFixed(1);
 
   function move(d: number) {
     if (queue.length === 0) return;

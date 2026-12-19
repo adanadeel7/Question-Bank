@@ -3,6 +3,8 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.getMyStatsHandler = getMyStatsHandler;
 exports.updateMyProfileHandler = updateMyProfileHandler;
 exports.deleteMyAccountHandler = deleteMyAccountHandler;
+exports.getMyBookmarksHandler = getMyBookmarksHandler;
+exports.toggleBookmarkHandler = toggleBookmarkHandler;
 const zod_1 = require("zod");
 const userStats_models_js_1 = require("../models/userStats.models.js");
 const User_models_js_1 = require("../models/User.models.js");
@@ -33,6 +35,7 @@ async function getMyStatsHandler(req, res) {
                     totalAttempted: 0,
                     totalMarksScored: 0,
                     totalMarksPossible: 0,
+                    totalTimeTaken: 0,
                 },
             });
         }
@@ -115,6 +118,46 @@ async function deleteMyAccountHandler(req, res) {
     }
     catch (error) {
         console.error("Delete account error:", error);
+        return res.status(500).json({ message: "Internal Error" });
+    }
+}
+const OBJECT_ID_REGEX = /^[0-9a-fA-F]{24}$/;
+async function getMyBookmarksHandler(req, res) {
+    try {
+        const userDoc = await User_models_js_1.User.findById(req.user.id).select("bookmarks").lean();
+        const bookmarks = (userDoc?.bookmarks ?? []).map((id) => String(id));
+        return res.status(200).json({ bookmarks });
+    }
+    catch (error) {
+        console.error("Get bookmarks error:", error);
+        return res.status(500).json({ message: "Internal Error" });
+    }
+}
+async function toggleBookmarkHandler(req, res) {
+    try {
+        const questionId = String(req.params.questionId);
+        if (!OBJECT_ID_REGEX.test(questionId)) {
+            return res.status(400).json({ message: "Invalid question ID" });
+        }
+        const userDoc = await User_models_js_1.User.findById(req.user.id).select("bookmarks");
+        if (!userDoc) {
+            return res.status(404).json({ message: "User not found" });
+        }
+        const existing = (userDoc.bookmarks ?? []).map((id) => String(id));
+        const isBookmarked = existing.includes(questionId);
+        const updated = await User_models_js_1.User.findByIdAndUpdate(req.user.id, isBookmarked
+            ? { $pull: { bookmarks: questionId } }
+            : { $addToSet: { bookmarks: questionId } }, { returnDocument: "after" })
+            .select("bookmarks")
+            .lean();
+        const bookmarks = (updated?.bookmarks ?? []).map((id) => String(id));
+        return res.status(200).json({
+            bookmarked: !isBookmarked,
+            bookmarks,
+        });
+    }
+    catch (error) {
+        console.error("Toggle bookmark error:", error);
         return res.status(500).json({ message: "Internal Error" });
     }
 }

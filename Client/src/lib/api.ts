@@ -222,6 +222,8 @@ export interface ApiQuestion {
   topic: string;
   state: string;
   marks: number;
+  attemptCount?: number;
+  avgScorePct?: number | null;
 }
 
 export interface PublicCatalogTopic {
@@ -271,6 +273,9 @@ export interface GetQuestionsParams {
   from?: number;
   to?: number;
   unseen?: boolean;
+  bookmarked?: boolean;
+  difficulty?: "easy" | "medium" | "hard" | "hardest";
+  q?: string;
   state?: "cropped" | "tagged" | "reviewed" | "unreviewed";
   page?: number;
   limit?: number;
@@ -286,6 +291,9 @@ function buildQuestionQuery(params: GetQuestionsParams): string {
   if (params.from !== undefined) qs.set("from", String(params.from));
   if (params.to !== undefined) qs.set("to", String(params.to));
   if (params.unseen !== undefined) qs.set("unseen", String(params.unseen));
+  if (params.bookmarked !== undefined) qs.set("bookmarked", String(params.bookmarked));
+  if (params.difficulty) qs.set("difficulty", params.difficulty);
+  if (params.q && params.q.trim()) qs.set("q", params.q.trim());
   if (params.state !== undefined) qs.set("state", params.state);
   if (params.page !== undefined) qs.set("page", String(params.page));
   if (params.limit !== undefined) qs.set("limit", String(params.limit));
@@ -297,6 +305,28 @@ export function getQuestionsRequest(params: GetQuestionsParams) {
     `/questions?${buildQuestionQuery(params)}`,
     { method: "GET" },
   );
+}
+
+export function getMistakeQuestionsRequest(params?: { code?: number; paper?: number; limit?: number }) {
+  const qs = new URLSearchParams();
+  if (params?.code !== undefined) qs.set("code", String(params.code));
+  if (params?.paper !== undefined) qs.set("paper", String(params.paper));
+  if (params?.limit !== undefined) qs.set("limit", String(params.limit));
+  const query = qs.toString();
+  return request<{ message: string; count: number; questions: ApiQuestion[] }>(
+    `/questions/mistakes${query ? `?${query}` : ""}`,
+    { method: "GET" },
+  );
+}
+
+export function getMyBookmarksRequest() {
+  return request<{ bookmarks: string[] }>("/me/bookmarks", { method: "GET" });
+}
+
+export function toggleBookmarkRequest(questionId: string) {
+  return request<{ bookmarked: boolean; bookmarks: string[] }>(`/me/bookmarks/${questionId}`, {
+    method: "POST",
+  });
 }
 
 export interface AdminQuestionsResponse {
@@ -376,6 +406,7 @@ export interface ApiTopicStats {
   attempted: number;
   marksScored: number;
   marksPossible: number;
+  timeTaken?: number;
 }
 
 export interface ApiUserStats {
@@ -383,6 +414,7 @@ export interface ApiUserStats {
   totalAttempted: number;
   totalMarksScored: number;
   totalMarksPossible: number;
+  totalTimeTaken?: number;
 }
 
 export function getMyStatsRequest() {

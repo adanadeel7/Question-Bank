@@ -17,7 +17,8 @@ const userStatsSchema = new mongoose_1.default.Schema({
         of: {
             attempted: { type: Number, default: 0 },
             marksScored: { type: Number, default: 0 },
-            marksPossible: { type: Number, default: 0 }
+            marksPossible: { type: Number, default: 0 },
+            timeTaken: { type: Number, default: 0 }
         },
         default: {}
     },
@@ -30,6 +31,10 @@ const userStatsSchema = new mongoose_1.default.Schema({
         default: 0
     },
     totalMarksPossible: {
+        type: Number,
+        default: 0
+    },
+    totalTimeTaken: {
         type: Number,
         default: 0
     },

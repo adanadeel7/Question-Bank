@@ -6,15 +6,15 @@ import { verifyEmailRequest } from "../../lib/api";
 export function VerifyEmail() {
   const [searchParams] = useSearchParams();
   const token = searchParams.get("token");
-  const [status, setStatus] = useState<"pending" | "success" | "error">("pending");
-  const [message, setMessage] = useState("Verifying email address…");
+  const [status, setStatus] = useState<"pending" | "success" | "error">(() =>
+    token ? "pending" : "error",
+  );
+  const [message, setMessage] = useState(() =>
+    token ? "Verifying email address…" : "Verification token missing.",
+  );
 
   useEffect(() => {
-    if (!token) {
-      setStatus("error");
-      setMessage("Verification token missing.");
-      return;
-    }
+    if (!token) return;
 
     verifyEmailRequest(token)
       .then((data) => {

@@ -2,6 +2,8 @@ import { Request, Response } from "express";
 import { Question, TOPICS } from "../models/Questions.models.js";
 import { SYLLABUS_SUBJECTS } from "../config/syllabus.js";
 import { Attempt } from "../models/Attempt.models.js";
+import { User } from "../models/User.models.js";
+import { z } from "zod";
 import { createQuestionSchema, updateQuestionSchema } from "./createQuestion.schema.js";
 import { uploadBufferToCloudinary, deleteFromCloudinary } from "../config/cloudinaryUpload.js";
 import { getQuestionsSchema } from "./getQuestions.schema.js";
@@ -11,9 +13,13 @@ import {
   invalidateCatalogCache,
   setCachedCatalog,
 } from "../services/catalogCache.js";
-import { QueryFilter } from "mongoose";
+import mongoose, { QueryFilter } from "mongoose";
 
 const OBJECT_ID_REGEX = /^[0-9a-fA-F]{24}$/;
+
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
 
 async function createQuestionHandler(req: Request, res: Response) {
   let uploadedPublicIds: string[] = [];
@@ -101,7 +107,8 @@ async function getQuestionHandler(req: Request, res: Response) {
     });
   }
 
-  const { code, paper, topics, sessions, variants, from, to, unseen, page, limit } = result.data;
+  const { code, paper, topics, sessions, variants, from, to, unseen, bookmarked, difficulty, q, page, limit } =
+    result.data;
   const pageNum = page ?? 1;
   const limitNum = limit ?? 100;
   // Students only ever see reviewed questions
@@ -137,24 +144,72 @@ async function getQuestionHandler(req: Request, res: Response) {
     if (to !== undefined) filter.year.$lte = to;
   }
 
+  if (q && q.length > 0) {
+    filter.text = { $regex: escapeRegex(q), $options: "i" };
+  }
+
+  if (difficulty === "easy") {
+    filter.attemptCount = { $gte: 1 };
+    filter.avgScorePct = { $gte: 75 };
+  } else if (difficulty === "medium") {
+    filter.attemptCount = { $gte: 1 };
+    filter.avgScorePct = { $gte: 45, $lt: 75 };
+  } else if (difficulty === "hard") {
+    filter.attemptCount = { $gte: 1 };
+    filter.avgScorePct = { $lt: 45 };
+  } else if (difficulty === "hardest") {
+    filter.attemptCount = { $gte: 1 };
+    filter.avgScorePct = { $ne: null };
+  }
+
   try {
+    const idConditions: Record<string, unknown> = {};
+
+    if (bookmarked) {
+      const userDoc = await User.findById(req.user!.id).select("bookmarks").lean();
+      const bmIds = userDoc?.bookmarks ?? [];
+      if (bmIds.length === 0) {
+        return res.status(200).json({
+          message: "Questions found",
+          questions: [],
+          page: pageNum,
+          limit: limitNum,
+        });
+      }
+      idConditions.$in = bmIds;
+    }
+
     if (unseen) {
       const attemptedIds = await Attempt.distinct("question", {
         user: req.user!.id,
       });
-      filter._id = { $nin: attemptedIds };
+      idConditions.$nin = attemptedIds;
     }
+
+    if (Object.keys(idConditions).length > 0) {
+      filter._id = idConditions;
+    }
+
+    const sortSpec: Record<string, 1 | -1> =
+      difficulty === "hardest"
+        ? { avgScorePct: 1, attemptCount: -1, year: -1 }
+        : { year: -1, variant: 1, question_number: 1 };
 
     const questions = await Question.find(filter)
       .select("-marking_scheme -correctOption -content.publicId")
-      .sort({ year: -1, variant: 1, question_number: 1 })
+      .sort(sortSpec)
       .skip((pageNum - 1) * limitNum)
       .limit(limitNum)
       .lean();
 
+    const finalQuestions =
+      difficulty === "hardest" && questions.length > 5
+        ? questions.slice(0, Math.max(5, Math.ceil(questions.length * 0.2)))
+        : questions;
+
     return res.status(200).json({
       message: "Questions found",
-      questions,
+      questions: finalQuestions,
       page: pageNum,
       limit: limitNum,
     });
@@ -163,6 +218,121 @@ async function getQuestionHandler(req: Request, res: Response) {
     return res.status(500).json({
       message: "Internal Error",
     });
+  }
+}
+
+const mistakeQuerySchema = z.object({
+  code: z.coerce.number().int().min(1000).max(9999).optional(),
+  paper: z.coerce.number().int().min(1).max(9).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(25),
+});
+
+async function getMistakeQuestionsHandler(req: Request, res: Response) {
+  try {
+    const parsed = mistakeQuerySchema.safeParse(req.query);
+    if (!parsed.success) {
+      return res.status(400).json({ message: "Invalid query parameters", errors: parsed.error.flatten() });
+    }
+    const { code, paper, limit } = parsed.data;
+
+    const userObjectId = new mongoose.Types.ObjectId(req.user!.id);
+
+    const latestAttempts = await Attempt.aggregate<{
+      _id: mongoose.Types.ObjectId;
+      latestScored: number;
+      latestAt: Date;
+      question: {
+        _id: mongoose.Types.ObjectId;
+        subject: string;
+        code: number;
+        paper?: number;
+        year: number;
+        session: string;
+        variant: number;
+        question_number: number;
+        questionType?: "structured" | "mcq";
+        content: { url: string };
+        text: string;
+        topic: string;
+        state: string;
+        marks: number;
+        attemptCount?: number;
+        avgScorePct?: number | null;
+      };
+    }>([
+      { $match: { user: userObjectId } },
+      { $sort: { createdAt: -1 } },
+      {
+        $group: {
+          _id: "$question",
+          latestScored: { $first: "$marksScored" },
+          latestAt: { $first: "$createdAt" },
+        },
+      },
+      {
+        $lookup: {
+          from: "questions",
+          localField: "_id",
+          foreignField: "_id",
+          as: "question",
+        },
+      },
+      { $unwind: "$question" },
+      { $match: { "question.state": "reviewed" } },
+      ...(code && !Number.isNaN(code) ? [{ $match: { "question.code": code } }] : []),
+      ...(paper && !Number.isNaN(paper)
+        ? [
+            {
+              $match:
+                paper === 1
+                  ? { $or: [{ "question.paper": 1 }, { "question.paper": { $exists: false } }] }
+                  : { "question.paper": paper },
+            },
+          ]
+        : []),
+      {
+        $addFields: {
+          latestPct: {
+            $cond: [
+              { $gt: ["$question.marks", 0] },
+              { $divide: ["$latestScored", "$question.marks"] },
+              1,
+            ],
+          },
+        },
+      },
+      { $match: { latestPct: { $lt: 0.7 } } },
+      { $sort: { latestPct: 1, latestAt: -1 } },
+      { $limit: limit },
+    ]);
+
+    const questions = latestAttempts.map((row) => ({
+      _id: row.question._id,
+      subject: row.question.subject,
+      code: row.question.code,
+      paper: row.question.paper ?? 1,
+      year: row.question.year,
+      session: row.question.session,
+      variant: row.question.variant,
+      question_number: row.question.question_number,
+      questionType: row.question.questionType ?? "structured",
+      content: { url: row.question.content.url },
+      text: row.question.text,
+      topic: row.question.topic,
+      state: row.question.state,
+      marks: row.question.marks,
+      attemptCount: row.question.attemptCount ?? 0,
+      avgScorePct: row.question.avgScorePct ?? null,
+    }));
+
+    return res.status(200).json({
+      message: "Mistake questions found",
+      count: questions.length,
+      questions,
+    });
+  } catch (error) {
+    console.error("Get mistake questions error:", error);
+    return res.status(500).json({ message: "Internal Error" });
   }
 }
 
@@ -596,6 +766,7 @@ async function deleteQuestionHandler(req: Request, res: Response) {
 export {
   createQuestionHandler,
   getQuestionHandler,
+  getMistakeQuestionsHandler,
   getAdminQuestionsHandler,
   getAdminQuestionByIdHandler,
   getPublicCatalogHandler,

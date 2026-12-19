@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 import { Attempt } from "../models/Attempt.models.js";
 import { UserStats } from "../models/userStats.models.js";
-import type { McqOption, QuestionType } from "../models/Questions.models.js";
+import { Question, type McqOption, type QuestionType } from "../models/Questions.models.js";
 
 export interface GradeableQuestion {
   _id: mongoose.Types.ObjectId;
@@ -77,12 +77,51 @@ export async function recordAttempt(params: {
           totalAttempted: 1,
           totalMarksScored: finalMarksScored,
           totalMarksPossible: questionDoc.marks,
+          totalTimeTaken: timeTaken,
           [`topics.${statsKey}.attempted`]: 1,
           [`topics.${statsKey}.marksScored`]: finalMarksScored,
           [`topics.${statsKey}.marksPossible`]: questionDoc.marks,
+          [`topics.${statsKey}.timeTaken`]: timeTaken,
         },
       },
       session ? { upsert: true, session } : { upsert: true },
+    );
+
+    const scorePct =
+      questionDoc.marks > 0 ? Math.round((finalMarksScored / questionDoc.marks) * 100) : 0;
+
+    // Incrementally update empirical difficulty (attemptCount & running avgScorePct)
+    await Question.updateOne(
+      { _id: questionDoc._id },
+      [
+        {
+          $set: {
+            attemptCount: { $add: [{ $ifNull: ["$attemptCount", 0] }, 1] },
+            avgScorePct: {
+              $round: [
+                {
+                  $divide: [
+                    {
+                      $add: [
+                        {
+                          $multiply: [
+                            { $ifNull: ["$avgScorePct", 0] },
+                            { $ifNull: ["$attemptCount", 0] },
+                          ],
+                        },
+                        scorePct,
+                      ],
+                    },
+                    { $add: [{ $ifNull: ["$attemptCount", 0] }, 1] },
+                  ],
+                },
+                0,
+              ],
+            },
+          },
+        },
+      ],
+      session ? { session } : undefined,
     );
 
     return attempt;

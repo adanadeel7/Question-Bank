@@ -1,10 +1,11 @@
 import mongoose from "mongoose";
-import { TOPICS, Topic } from "./Questions.models.js";
+import type { Topic } from "./Questions.models.js";
 
 interface TopicStats {
     attempted : number;
     marksScored : number;
     marksPossible : number;
+    timeTaken : number;
 }
 
 interface userStatsInterface {
@@ -13,6 +14,7 @@ interface userStatsInterface {
     totalAttempted : number;
     totalMarksScored : number;
     totalMarksPossible : number;
+    totalTimeTaken : number;
 }
 
 
@@ -29,7 +31,8 @@ const userStatsSchema = new mongoose.Schema<userStatsInterface>({
         of : {
             attempted : { type : Number, default : 0 },
             marksScored : { type : Number, default : 0 },
-            marksPossible : { type : Number, default : 0 }
+            marksPossible : { type : Number, default : 0 },
+            timeTaken : { type : Number, default : 0 }
         },
         default : {}
     },
@@ -45,6 +48,11 @@ const userStatsSchema = new mongoose.Schema<userStatsInterface>({
     },
 
     totalMarksPossible : {
+        type : Number,
+        default : 0
+    },
+
+    totalTimeTaken : {
         type : Number,
         default : 0
     },

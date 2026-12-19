@@ -16,6 +16,8 @@ const deleteAccountLimiter = (0, express_rate_limit_1.default)({
     message: { message: "Too many account deletion attempts, please try again later" },
 });
 meRouter.get("/stats", auth_middleware_js_1.protect, me_controller_js_1.getMyStatsHandler);
+meRouter.get("/bookmarks", auth_middleware_js_1.protect, me_controller_js_1.getMyBookmarksHandler);
+meRouter.post("/bookmarks/:questionId", auth_middleware_js_1.protect, me_controller_js_1.toggleBookmarkHandler);
 meRouter.patch("/", auth_middleware_js_1.protect, me_controller_js_1.updateMyProfileHandler);
 meRouter.delete("/", auth_middleware_js_1.protect, deleteAccountLimiter, me_controller_js_1.deleteMyAccountHandler);
 exports.default = meRouter;

@@ -5,6 +5,8 @@ import { ImageLightbox, type LightboxImage } from "../components/ImageLightbox";
 import {
   createAttemptRequest,
   getMarkingSchemeRequest,
+  getMyBookmarksRequest,
+  toggleBookmarkRequest,
   type ApiQuestion,
   type McqOption,
 } from "../lib/api";
@@ -36,9 +38,37 @@ export function PracticeSession() {
   const [questionStartedAt, setQuestionStartedAt] = useState(() => Date.now());
   const [results, setResults] = useState<{ question: ApiQuestion; score: number | null }[]>([]);
   const [lightboxId, setLightboxId] = useState<"question" | "scheme" | null>(null);
+  const [bookmarkedIds, setBookmarkedIds] = useState<Set<string>>(() => new Set());
+  const [bookmarkBusy, setBookmarkBusy] = useState(false);
 
   const q = questions[i];
   const isMcq = q?.questionType === "mcq";
+  const isBookmarked = q ? bookmarkedIds.has(q._id) : false;
+
+  useEffect(() => {
+    let cancelled = false;
+    getMyBookmarksRequest()
+      .then((res) => {
+        if (!cancelled) setBookmarkedIds(new Set(res.bookmarks));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  async function handleToggleBookmark() {
+    if (!q || bookmarkBusy) return;
+    setBookmarkBusy(true);
+    try {
+      const res = await toggleBookmarkRequest(q._id);
+      setBookmarkedIds(new Set(res.bookmarks));
+    } catch {
+      // ignore transient toggle error
+    } finally {
+      setBookmarkBusy(false);
+    }
+  }
 
   useEffect(() => {
     const t = setInterval(() => setSeconds((s) => s + 1), 1000);
@@ -130,6 +160,12 @@ export function PracticeSession() {
       if (e.key.toLowerCase() === "f" && q) {
         e.preventDefault();
         setLightboxId("question");
+        return;
+      }
+
+      if (e.key.toLowerCase() === "b" && q) {
+        e.preventDefault();
+        void handleToggleBookmark();
         return;
       }
 
@@ -282,6 +318,44 @@ export function PracticeSession() {
           <span className="text-sm text-graphite [font-variant-numeric:tabular-nums]">
             {mins}:{String(secs).padStart(2, "0")}
           </span>
+          {q.attemptCount !== undefined && q.attemptCount > 0 && q.avgScorePct != null && (
+            <span
+              title={`Empirical average score across ${q.attemptCount} student attempt${q.attemptCount === 1 ? "" : "s"}`}
+              className="rounded border px-2 py-0.5 text-xs font-medium [font-variant-numeric:tabular-nums]"
+              style={{
+                borderColor: q.avgScorePct < 45 ? "var(--color-ember)" : "var(--color-line)",
+                color: q.avgScorePct < 45 ? "var(--color-ember)" : "var(--color-graphite)",
+              }}
+            >
+              {q.avgScorePct >= 75 ? "Easy" : q.avgScorePct >= 45 ? "Medium" : "Hard"} · {q.avgScorePct}%
+            </span>
+          )}
+          <button
+            type="button"
+            disabled={bookmarkBusy}
+            onClick={() => void handleToggleBookmark()}
+            title="Flag this question for revision (B)"
+            className="ml-auto flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors disabled:opacity-50"
+            style={{
+              borderColor: isBookmarked ? "var(--color-cobalt)" : "var(--color-line)",
+              background: isBookmarked ? "var(--color-tint)" : "transparent",
+              color: isBookmarked ? "var(--color-cobalt)" : "var(--color-graphite)",
+            }}
+          >
+            <svg
+              width="13"
+              height="13"
+              viewBox="0 0 24 24"
+              fill={isBookmarked ? "currentColor" : "none"}
+              stroke="currentColor"
+              strokeWidth={2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+            </svg>
+            {isBookmarked ? "Bookmarked" : "Bookmark"}
+          </button>
         </div>
 
         <div className="grid grid-cols-[repeat(auto-fit,minmax(330px,1fr))] items-start gap-[26px]">

@@ -13,6 +13,8 @@ export interface TopicRow {
   total: number;
   marksScored: number;
   marksPossible: number;
+  timeTaken: number;
+  minPerMark: number | null;
   mastery: number;
 }
 
@@ -22,6 +24,7 @@ export function useTopicStats(code = 9709, paper = 1) {
   const [totalAttempted, setTotalAttempted] = useState(0);
   const [totalMarksScored, setTotalMarksScored] = useState(0);
   const [totalMarksPossible, setTotalMarksPossible] = useState(0);
+  const [totalTimeTaken, setTotalTimeTaken] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -49,12 +52,19 @@ export function useTopicStats(code = 9709, paper = 1) {
 
         const merged: TopicRow[] = componentTopics.map((t) => {
           const scopedKey = `${code}:${paper}:${t.value}`;
-          const s = statsRes.stats.topics[scopedKey] ??
-            statsRes.stats.topics[t.value] ?? {
-              attempted: 0,
-              marksScored: 0,
-              marksPossible: 0,
-            };
+          const scoped = statsRes.stats.topics[scopedKey];
+          const legacy = code === 9709 && paper === 1 ? statsRes.stats.topics[t.value] : undefined;
+          const s = {
+            attempted: (scoped?.attempted ?? 0) + (legacy?.attempted ?? 0),
+            marksScored: (scoped?.marksScored ?? 0) + (legacy?.marksScored ?? 0),
+            marksPossible: (scoped?.marksPossible ?? 0) + (legacy?.marksPossible ?? 0),
+            timeTaken: (scoped?.timeTaken ?? 0) + (legacy?.timeTaken ?? 0),
+          };
+          const minPerMark =
+            s.marksPossible > 0 && s.timeTaken > 0
+              ? Number((s.timeTaken / 60 / s.marksPossible).toFixed(2))
+              : null;
+
           return {
             name: t.label,
             value: t.value,
@@ -62,6 +72,8 @@ export function useTopicStats(code = 9709, paper = 1) {
             total: countMap.get(t.value) ?? 0,
             marksScored: s.marksScored,
             marksPossible: s.marksPossible,
+            timeTaken: s.timeTaken,
+            minPerMark,
             mastery: s.marksPossible > 0 ? Math.round((s.marksScored / s.marksPossible) * 100) : 0,
           };
         });
@@ -69,6 +81,7 @@ export function useTopicStats(code = 9709, paper = 1) {
         setTotalAttempted(statsRes.stats.totalAttempted);
         setTotalMarksScored(statsRes.stats.totalMarksScored);
         setTotalMarksPossible(statsRes.stats.totalMarksPossible);
+        setTotalTimeTaken(statsRes.stats.totalTimeTaken ?? 0);
       })
       .catch((err) => {
         if (!cancelled) setError(err instanceof Error ? err.message : "Could not load your stats");
@@ -82,5 +95,20 @@ export function useTopicStats(code = 9709, paper = 1) {
     };
   }, [code, paper]);
 
-  return { rows, catalog, totalAttempted, totalMarksScored, totalMarksPossible, loading, error };
+  const overallMinPerMark =
+    totalMarksPossible > 0 && totalTimeTaken > 0
+      ? Number((totalTimeTaken / 60 / totalMarksPossible).toFixed(2))
+      : null;
+
+  return {
+    rows,
+    catalog,
+    totalAttempted,
+    totalMarksScored,
+    totalMarksPossible,
+    totalTimeTaken,
+    overallMinPerMark,
+    loading,
+    error,
+  };
 }

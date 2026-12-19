@@ -32,11 +32,20 @@ export function TopicPicker() {
   const [sessions, setSessions] = useState<string[]>([]);
   const [variants, setVariants] = useState<string[]>([]);
   const [unseen, setUnseen] = useState(false);
+  const [bookmarkedOnly, setBookmarkedOnly] = useState(false);
+  const [difficulty, setDifficulty] = useState<"" | "easy" | "medium" | "hard" | "hardest">("");
+  const [keywordInput, setKeywordInput] = useState("");
+  const [keyword, setKeyword] = useState("");
 
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [topicCounts, setTopicCounts] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    const t = window.setTimeout(() => setKeyword(keywordInput.trim()), 250);
+    return () => window.clearTimeout(t);
+  }, [keywordInput]);
 
   useEffect(() => {
     let cancelled = false;
@@ -90,6 +99,9 @@ export function TopicPicker() {
       variants,
       from,
       to,
+      bookmarked: bookmarkedOnly || undefined,
+      difficulty: difficulty || undefined,
+      q: keyword || undefined,
     };
 
     Promise.all([
@@ -111,7 +123,7 @@ export function TopicPicker() {
     return () => {
       cancelled = true;
     };
-  }, [subjectCode, paperNum, topics, from, to, sessions, variants, yearWarn]);
+  }, [subjectCode, paperNum, topics, from, to, sessions, variants, bookmarkedOnly, difficulty, keyword, yearWarn]);
 
   const hits = unseen ? rows.filter((r) => !r.attempted) : rows;
   const count = hits.length;
@@ -126,7 +138,10 @@ export function TopicPicker() {
     to !== 2026 ||
     sessions.length > 0 ||
     variants.length > 0 ||
-    unseen;
+    unseen ||
+    bookmarkedOnly ||
+    difficulty !== "" ||
+    keyword !== "";
 
   function reset() {
     setSubjectCode(9709);
@@ -137,6 +152,10 @@ export function TopicPicker() {
     setSessions([]);
     setVariants([]);
     setUnseen(false);
+    setBookmarkedOnly(false);
+    setDifficulty("");
+    setKeywordInput("");
+    setKeyword("");
   }
 
   let emptyAdvice = "Expand the year range to match more questions.";
@@ -178,12 +197,13 @@ export function TopicPicker() {
       <NavRail />
 
       <main className="max-w-[1500px] px-10 pb-[60px] pt-[30px] max-[760px]:px-4 max-[760px]:pb-[150px] max-[760px]:pt-4.5">
-        <h1 className="mb-1 font-display text-[28px] font-semibold">Build a session</h1>
-        <p className="mb-[22px] text-[15px] text-graphite">
-          {currentSubject.code} {currentSubject.name}, {currentPaper.name}. Past papers from 2016 to 2026.
-        </p>
+        <div className="no-print">
+          <h1 className="mb-1 font-display text-[28px] font-semibold">Build a session</h1>
+          <p className="mb-[22px] text-[15px] text-graphite">
+            {currentSubject.code} {currentSubject.name}, {currentPaper.name}. Past papers from 2016 to 2026.
+          </p>
 
-        <div className="grid grid-cols-[296px_minmax(0,1fr)] overflow-hidden rounded-xl border border-line bg-surface max-[1000px]:grid-cols-1">
+          <div className="grid grid-cols-[296px_minmax(0,1fr)] overflow-hidden rounded-xl border border-line bg-surface max-[1000px]:grid-cols-1">
           <aside className="border-r border-line p-[22px] max-[1000px]:border-b max-[1000px]:border-r-0">
             <div className="mb-5 flex items-baseline justify-between gap-2.5">
               <h2 className="font-display text-[17px] font-semibold">Filters</h2>
@@ -197,6 +217,34 @@ export function TopicPicker() {
                 Reset
               </button>
             </div>
+
+            <fieldset className="mb-5 border-none p-0">
+              <legend className="mb-2 p-0 text-[13px] font-semibold text-graphite">Keyword search</legend>
+              <input
+                type="search"
+                value={keywordInput}
+                onChange={(e) => setKeywordInput(e.target.value)}
+                placeholder="e.g. binomial, enthalpy, elasticity…"
+                className="w-full rounded-lg border border-line bg-surface px-2.5 py-2 font-body text-sm text-ink placeholder:text-graphite focus:border-cobalt focus:outline-none"
+              />
+            </fieldset>
+
+            <fieldset className="mb-5 border-none p-0">
+              <legend className="mb-2 p-0 text-[13px] font-semibold text-graphite">Difficulty</legend>
+              <select
+                value={difficulty}
+                onChange={(e) =>
+                  setDifficulty(e.target.value as "" | "easy" | "medium" | "hard" | "hardest")
+                }
+                className="w-full cursor-pointer rounded-lg border border-line bg-surface px-2.5 py-2 font-body text-sm font-medium text-ink"
+              >
+                <option value="">All difficulties</option>
+                <option value="hardest">Hardest 20% (A* Killer)</option>
+                <option value="hard">Hard (&lt; 45% avg)</option>
+                <option value="medium">Medium (45–74% avg)</option>
+                <option value="easy">Easy (≥ 75% avg)</option>
+              </select>
+            </fieldset>
 
             <fieldset className="mb-5 border-none p-0">
               <legend className="mb-2 p-0 text-[13px] font-semibold text-graphite">Subject &amp; component</legend>
@@ -324,7 +372,14 @@ export function TopicPicker() {
                       <div className="text-[15px] font-medium [font-variant-numeric:tabular-nums]">
                         {q.code} P{q.paper ?? 1}V{q.variant} · {q.session} {q.year} · Question {q.question_number}
                       </div>
-                      <div className="mt-0.5 text-[13px] text-graphite">{topicLabel(q.topic)}</div>
+                      <div className="mt-0.5 text-[13px] text-graphite">
+                        {topicLabel(q.topic)}
+                        {q.attemptCount !== undefined && q.attemptCount > 0 && q.avgScorePct != null && (
+                          <span className="ml-2 text-xs [font-variant-numeric:tabular-nums]">
+                            · {q.avgScorePct >= 75 ? "Easy" : q.avgScorePct >= 45 ? "Medium" : "Hard"} ({q.avgScorePct}%)
+                          </span>
+                        )}
+                      </div>
                     </div>
                     <span className="text-sm text-graphite [font-variant-numeric:tabular-nums]">{q.marks} marks</span>
                     <span className="text-right text-[13px]" style={{ color: q.attempted ? "var(--color-graphite)" : "var(--color-ember)" }}>
@@ -346,9 +401,10 @@ export function TopicPicker() {
               </div>
             )}
           </section>
+          </div>
         </div>
 
-        <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3.5 max-[760px]:fixed max-[760px]:inset-x-0 max-[760px]:bottom-[60px] max-[760px]:z-[25] max-[760px]:m-0 max-[760px]:border-t max-[760px]:border-line max-[760px]:bg-surface max-[760px]:px-4 max-[760px]:py-3">
+        <div className="no-print mt-5 flex flex-wrap items-center gap-x-5 gap-y-3.5 max-[760px]:fixed max-[760px]:inset-x-0 max-[760px]:bottom-[60px] max-[760px]:z-[25] max-[760px]:m-0 max-[760px]:border-t max-[760px]:border-line max-[760px]:bg-surface max-[760px]:px-4 max-[760px]:py-3">
           <button
             type="button"
             disabled={count === 0}
@@ -358,12 +414,50 @@ export function TopicPicker() {
           >
             {count === 0 ? "No questions selected" : `Start session (${take})`}
           </button>
+          {count > 0 && (
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="cursor-pointer rounded-lg border border-line bg-surface px-4 py-3.5 font-body text-sm font-medium text-ink transition-colors hover:border-graphite"
+            >
+              Print worksheet ({take})
+            </button>
+          )}
           <label className="flex cursor-pointer items-center gap-2.5 text-sm text-graphite">
             <input type="checkbox" checked={unseen} onChange={() => setUnseen((v) => !v)} className="m-0 h-4 w-4 cursor-pointer accent-cobalt" />
-            Exclude attempted questions
+            Exclude attempted
+          </label>
+          <label className="flex cursor-pointer items-center gap-2.5 text-sm text-graphite">
+            <input type="checkbox" checked={bookmarkedOnly} onChange={() => setBookmarkedOnly((v) => !v)} className="m-0 h-4 w-4 cursor-pointer accent-cobalt" />
+            Bookmarked only
           </label>
           {count > 0 && <span className="text-sm text-graphite">Est. {Math.round(shown.reduce((a, q) => a + q.marks, 0) * 1.2)} min</span>}
         </div>
+
+        {/* Printable worksheet (hidden on screen, shown only when printing) */}
+        {shown.length > 0 && (
+          <div className="print-only">
+            <div className="mb-6 border-b border-black pb-3">
+              <h1 className="text-xl font-bold">
+                {currentSubject.name} ({currentSubject.code}) — {currentPaper.name}
+              </h1>
+              <p className="text-xs text-gray-600">
+                Worksheet · {shown.length} questions · Total {shown.reduce((a, q) => a + q.marks, 0)} marks
+              </p>
+            </div>
+            {shown.map((q, idx) => (
+              <div key={q._id} className="mb-8 break-inside-avoid border-b border-gray-300 pb-6">
+                <div className="mb-2 flex justify-between text-xs font-semibold">
+                  <span>
+                    {idx + 1}. {q.code} P{q.paper ?? 1}V{q.variant} · {q.session} {q.year} · Q{q.question_number} ({topicLabel(q.topic)})
+                  </span>
+                  <span>[{q.marks} marks]</span>
+                </div>
+                <img src={q.content.url} alt={`Question ${idx + 1}`} className="w-full object-contain" />
+              </div>
+            ))}
+          </div>
+        )}
       </main>
     </div>
   );

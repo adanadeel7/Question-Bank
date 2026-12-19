@@ -75,11 +75,21 @@ const questionModel = new mongoose_1.default.Schema({
         type: Number,
         required: true,
     },
+    attemptCount: {
+        type: Number,
+        default: 0,
+    },
+    avgScorePct: {
+        type: Number,
+        default: null,
+    },
 }, {
     timestamps: true,
 });
 questionModel.index({ state: 1, code: 1, paper: 1, topic: 1, year: -1 });
 questionModel.index({ state: 1, topic: 1, year: -1 });
 questionModel.index({ state: 1, createdAt: -1 });
+questionModel.index({ state: 1, avgScorePct: 1 });
+questionModel.index({ text: "text" });
 questionModel.index({ code: 1, paper: 1, year: 1, session: 1, variant: 1, question_number: 1 }, { unique: true });
 exports.Question = mongoose_1.default.model("Question", questionModel);
