@@ -72,5 +72,21 @@ const Userschema = new mongoose_1.default.Schema({
         type: [{ type: mongoose_1.default.Schema.Types.ObjectId, ref: "Question" }],
         default: []
     },
+    subjectRequests: {
+        type: [
+            {
+                code: { type: String, required: true },
+                reason: { type: String, default: "" },
+                status: {
+                    type: String,
+                    enum: ["pending", "approved", "rejected"],
+                    default: "pending",
+                },
+                requestedAt: { type: Date, default: Date.now },
+                reviewedAt: { type: Date, default: undefined },
+            },
+        ],
+        default: []
+    },
 }, { timestamps: true });
 exports.User = mongoose_1.default.model("User", Userschema);

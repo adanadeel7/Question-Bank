@@ -2,6 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.createAttemptHandler = createAttemptHandler;
 const Questions_models_js_1 = require("../models/Questions.models.js");
+const User_models_js_1 = require("../models/User.models.js");
 const attempts_schema_js_1 = require("./attempts.schema.js");
 const attempt_service_js_1 = require("../services/attempt.service.js");
 async function createAttemptHandler(req, res) {
@@ -19,6 +20,15 @@ async function createAttemptHandler(req, res) {
             return res.status(404).json({
                 message: "Question not found",
             });
+        }
+        if (req.user?.role !== "admin") {
+            const userDoc = await User_models_js_1.User.findById(req.user.id).select("subjects").lean();
+            const allowed = new Set((userDoc?.subjects?.length ? userDoc.subjects : ["9709"]).map(Number));
+            if (!allowed.has(questionDoc.code)) {
+                return res.status(403).json({
+                    message: "You do not have access to this subject. Request access from Settings.",
+                });
+            }
         }
         const finalMarksScored = (0, attempt_service_js_1.gradeAttempt)(questionDoc, { marksScored, selectedOption });
         const attempt = await (0, attempt_service_js_1.recordAttempt)({

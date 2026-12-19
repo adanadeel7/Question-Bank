@@ -1,5 +1,13 @@
 import mongoose from "mongoose";
 
+export interface SubjectRequest {
+    code : string;
+    reason? : string;
+    status : "pending" | "approved" | "rejected";
+    requestedAt : Date;
+    reviewedAt? : Date;
+}
+
 export interface UserInterface {
     name : string;
     email: string;
@@ -17,6 +25,7 @@ export interface UserInterface {
     subjects? : string[];
     onboardingCompleted? : boolean;
     bookmarks? : mongoose.Types.ObjectId[];
+    subjectRequests? : SubjectRequest[];
 
 }
 
@@ -101,6 +110,23 @@ const Userschema = new mongoose.Schema<UserInterface>({
 
     bookmarks : {
         type : [{ type : mongoose.Schema.Types.ObjectId, ref : "Question" }],
+        default : []
+    },
+
+    subjectRequests : {
+        type : [
+            {
+                code : { type : String, required : true },
+                reason : { type : String, default : "" },
+                status : {
+                    type : String,
+                    enum : ["pending", "approved", "rejected"],
+                    default : "pending",
+                },
+                requestedAt : { type : Date, default : Date.now },
+                reviewedAt : { type : Date, default : undefined },
+            },
+        ],
         default : []
     },
 

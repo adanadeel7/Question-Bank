@@ -7,6 +7,7 @@ import {
   logoutRequest,
   refreshRequest,
   registerRequest,
+  requestSubjectAccessRequest,
   setAccessToken as setApiAccessToken,
   setAuthCallbacks,
   updateProfileRequest,
@@ -27,6 +28,7 @@ interface AuthContextValue {
     subjects?: string[];
     onboardingCompleted?: boolean;
   }) => Promise<ApiUser>;
+  requestSubjectAccess: (code: string, reason?: string) => Promise<ApiUser>;
   deleteAccount: (body: { password?: string; confirmEmail?: string }) => Promise<void>;
 }
 
@@ -106,6 +108,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return data.user;
   }
 
+  async function requestSubjectAccess(code: string, reason?: string) {
+    const data = await requestSubjectAccessRequest(code, reason);
+    setUser(data.user);
+    return data.user;
+  }
+
   async function deleteAccount(body: { password?: string; confirmEmail?: string }) {
     await deleteAccountRequest(body);
     setUser(null);
@@ -115,7 +123,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, accessToken, loading, login, completeGoogleLogin, register, logout, updateProfile, deleteAccount }}
+      value={{
+        user,
+        accessToken,
+        loading,
+        login,
+        completeGoogleLogin,
+        register,
+        logout,
+        updateProfile,
+        requestSubjectAccess,
+        deleteAccount,
+      }}
     >
       {children}
     </AuthContext.Provider>

@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
 import { Question } from "../models/Questions.models.js";
+import { User } from "../models/User.models.js";
 import { attemptSchema } from "./attempts.schema.js";
 import {
   AttemptValidationError,
@@ -26,6 +27,16 @@ async function createAttemptHandler(req: Request, res: Response) {
       return res.status(404).json({
         message: "Question not found",
       });
+    }
+
+    if (req.user?.role !== "admin") {
+      const userDoc = await User.findById(req.user!.id).select("subjects").lean();
+      const allowed = new Set((userDoc?.subjects?.length ? userDoc.subjects : ["9709"]).map(Number));
+      if (!allowed.has(questionDoc.code)) {
+        return res.status(403).json({
+          message: "You do not have access to this subject. Request access from Settings.",
+        });
+      }
     }
 
     const finalMarksScored = gradeAttempt(questionDoc, { marksScored, selectedOption });

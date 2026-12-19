@@ -1,4 +1,5 @@
 import { Request, Response } from "express";
+import mongoose from "mongoose";
 import { z } from "zod";
 import { UserStats } from "../models/userStats.models.js";
 import { User } from "../models/User.models.js";
@@ -24,7 +25,71 @@ const deleteAccountSchema = z.object({
 
 async function getMyStatsHandler(req: Request, res: Response) {
   try {
-    const findUser = await UserStats.findOne({ user: req.user!.id });
+    const userId = req.user!.id;
+    const now = new Date();
+    const fourteenDaysAgo = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000);
+
+    const [findUser, dailyAgg] = await Promise.all([
+      UserStats.findOne({ user: userId }).lean(),
+      Attempt.aggregate<{
+        _id: string;
+        count: number;
+        totalScored: number;
+        totalPossible: number;
+      }>([
+        {
+          $match: {
+            user: new mongoose.Types.ObjectId(userId),
+            createdAt: { $gte: fourteenDaysAgo },
+          },
+        },
+        {
+          $lookup: {
+            from: "questions",
+            localField: "question",
+            foreignField: "_id",
+            as: "q",
+          },
+        },
+        {
+          $addFields: {
+            qMarks: { $ifNull: [{ $arrayElemAt: ["$q.marks", 0] }, 0] },
+          },
+        },
+        {
+          $group: {
+            _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt" } },
+            count: { $sum: 1 },
+            totalScored: { $sum: "$marksScored" },
+            totalPossible: { $sum: "$qMarks" },
+          },
+        },
+        { $sort: { _id: 1 } },
+      ]),
+    ]);
+
+    const dailyMap = new Map(
+      dailyAgg.map((d) => [
+        d._id,
+        {
+          count: d.count,
+          accuracyPct:
+            d.totalPossible > 0 ? Math.round((d.totalScored / d.totalPossible) * 100) : 0,
+        },
+      ]),
+    );
+
+    const dailyActivity: { date: string; count: number; accuracyPct: number }[] = [];
+    for (let offset = 13; offset >= 0; offset--) {
+      const d = new Date(now.getTime() - offset * 24 * 60 * 60 * 1000);
+      const key = d.toISOString().slice(0, 10);
+      const entry = dailyMap.get(key);
+      dailyActivity.push({
+        date: key,
+        count: entry?.count ?? 0,
+        accuracyPct: entry?.accuracyPct ?? 0,
+      });
+    }
 
     if (!findUser) {
       return res.status(200).json({
@@ -35,13 +100,17 @@ async function getMyStatsHandler(req: Request, res: Response) {
           totalMarksScored: 0,
           totalMarksPossible: 0,
           totalTimeTaken: 0,
+          dailyActivity,
         },
       });
     }
 
     return res.status(200).json({
       message: "Stats found",
-      stats: findUser,
+      stats: {
+        ...findUser,
+        dailyActivity,
+      },
     });
   } catch (error) {
     console.error("Get stats error:", error);
@@ -60,6 +129,22 @@ async function updateMyProfileHandler(req: Request, res: Response) {
   }
 
   try {
+    if (result.data.subjects && req.user?.role !== "admin") {
+      const existingUser = await User.findById(req.user!.id)
+        .select("subjects onboardingCompleted")
+        .lean();
+      if (existingUser?.onboardingCompleted) {
+        const currentSet = new Set(existingUser.subjects ?? []);
+        const addingNew = result.data.subjects.some((code) => !currentSet.has(code));
+        if (addingNew) {
+          return res.status(403).json({
+            message:
+              "Subjects are locked after onboarding. Submit a subject access request for admin approval.",
+          });
+        }
+      }
+    }
+
     const updated = await User.findByIdAndUpdate(
       req.user!.id,
       { $set: result.data },
@@ -183,10 +268,72 @@ async function toggleBookmarkHandler(req: Request, res: Response) {
   }
 }
 
+const subjectRequestSchema = z.object({
+  code: z.enum(VALID_SUBJECT_CODES),
+  reason: z.string().trim().max(300).optional(),
+});
+
+async function requestSubjectAccessHandler(req: Request, res: Response) {
+  const parsed = subjectRequestSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({
+      message: "Invalid subject request",
+      errors: parsed.error.flatten(),
+    });
+  }
+
+  try {
+    const { code, reason } = parsed.data;
+    const userDoc = await User.findById(req.user!.id);
+    if (!userDoc) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    if ((userDoc.subjects ?? []).includes(code)) {
+      return res.status(400).json({ message: "You already have access to this subject" });
+    }
+
+    const alreadyPending = (userDoc.subjectRequests ?? []).some(
+      (r) => r.code === code && r.status === "pending",
+    );
+    if (alreadyPending) {
+      return res.status(400).json({ message: "You already have a pending request for this subject" });
+    }
+
+    const updated = await User.findByIdAndUpdate(
+      req.user!.id,
+      {
+        $push: {
+          subjectRequests: {
+            code,
+            reason: reason ?? "",
+            status: "pending",
+            requestedAt: new Date(),
+          },
+        },
+      },
+      { returnDocument: "after" },
+    ).select("-password -twoFactorSecret -resetPassword -resetPasswordExpires -refreshTokenHash");
+
+    if (!updated) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    return res.status(201).json({
+      message: "Subject access request submitted for admin approval",
+      user: formatUser(updated),
+    });
+  } catch (error) {
+    console.error("Request subject access error:", error);
+    return res.status(500).json({ message: "Internal Error" });
+  }
+}
+
 export {
   getMyStatsHandler,
   updateMyProfileHandler,
   deleteMyAccountHandler,
   getMyBookmarksHandler,
   toggleBookmarkHandler,
+  requestSubjectAccessHandler,
 };

@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { NavRail } from "../components/NavRail";
+import { useAuth } from "../context/AuthContext";
 import { getPublicCatalogRequest, getQuestionsRequest, type ApiQuestion } from "../lib/api";
-import { SYLLABUS_SUBJECTS, getPaper, getSubject, topicLabel } from "../lib/syllabus";
+import { SYLLABUS_SUBJECTS, getAccessibleSubjects, getPaper, getSubject, topicLabel } from "../lib/syllabus";
 
 const SESSIONS = ["May/June", "Oct/Nov", "Feb/Mar"];
 const VARIANTS = ["1", "2", "3"];
@@ -19,14 +20,16 @@ function toggleIn(list: string[], value: string) {
 
 export function TopicPicker() {
   const navigate = useNavigate();
-  const [subjectCode, setSubjectCode] = useState(9709);
-  const [paperNum, setPaperNum] = useState(1);
+  const { user } = useAuth();
+  const accessibleSubjects = useMemo(() => getAccessibleSubjects(user), [user]);
+  const [subjectCode, setSubjectCode] = useState(() => accessibleSubjects[0].code);
+  const [paperNum, setPaperNum] = useState(() => accessibleSubjects[0].papers[0].paper);
 
   const currentSubject = getSubject(subjectCode);
   const currentPaper = getPaper(subjectCode, paperNum);
   const componentTopics = currentPaper.topics;
 
-  const [topics, setTopics] = useState<string[]>(["integration"]);
+  const [topics, setTopics] = useState<string[]>(() => [accessibleSubjects[0].papers[0].topics[0].value]);
   const [from, setFrom] = useState(2016);
   const [to, setTo] = useState(2026);
   const [sessions, setSessions] = useState<string[]>([]);
@@ -254,12 +257,17 @@ export function TopicPicker() {
                   onChange={(e) => handleSubjectChange(Number(e.target.value))}
                   className="w-full cursor-pointer rounded-lg border border-line bg-surface px-2.5 py-2 font-body text-sm font-medium text-ink"
                 >
-                  {SYLLABUS_SUBJECTS.map((s) => (
+                  {accessibleSubjects.map((s) => (
                     <option key={s.code} value={s.code}>
                       {s.name} ({s.code})
                     </option>
                   ))}
                 </select>
+                {accessibleSubjects.length < SYLLABUS_SUBJECTS.length && (
+                  <Link to="/settings#subjects" className="text-xs font-medium text-cobalt hover:underline">
+                    Need another subject? Request access →
+                  </Link>
+                )}
                 <select
                   value={paperNum}
                   onChange={(e) => handlePaperChange(Number(e.target.value))}

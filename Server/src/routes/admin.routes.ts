@@ -6,6 +6,8 @@ import {
   updateAdminUserRoleHandler,
   verifyAdminUserHandler,
   deleteAdminUserHandler,
+  getAdminSubjectRequestsHandler,
+  resolveSubjectRequestHandler,
 } from "../controller/admin.controllers.js";
 import { protect } from "../middlewares/auth.middleware.js";
 import { requireAdmin } from "../middlewares/admin.middleware.js";
@@ -22,8 +24,16 @@ const adminMutationLimiter = rateLimit({
 
 adminRouter.get("/overview", protect, requireAdmin, getAdminOverviewHandler);
 adminRouter.get("/users", protect, requireAdmin, getAdminUsersHandler);
+adminRouter.get("/subject-requests", protect, requireAdmin, getAdminSubjectRequestsHandler);
 adminRouter.patch("/users/:id/role", protect, requireAdmin, adminMutationLimiter, updateAdminUserRoleHandler);
 adminRouter.patch("/users/:id/verify", protect, requireAdmin, adminMutationLimiter, verifyAdminUserHandler);
+adminRouter.patch(
+  "/users/:id/subject-requests/:code",
+  protect,
+  requireAdmin,
+  adminMutationLimiter,
+  resolveSubjectRequestHandler,
+);
 adminRouter.delete("/users/:id", protect, requireAdmin, adminMutationLimiter, deleteAdminUserHandler);
 
 export default adminRouter;

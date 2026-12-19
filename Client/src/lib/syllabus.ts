@@ -42,3 +42,13 @@ export function getTopicsForComponent(code: number, paperNum: number): readonly 
 export function topicLabel(value: string): string {
   return ALL_TOPIC_OPTIONS.find((t) => t.value === value)?.label ?? value;
 }
+
+export function getAccessibleSubjects(user?: {
+  role?: "student" | "admin";
+  subjects?: string[];
+} | null): readonly SyllabusSubject[] {
+  if (!user || user.role === "admin") return SYLLABUS_SUBJECTS;
+  const allowed = new Set((user.subjects?.length ? user.subjects : ["9709"]).map(Number));
+  const list = SYLLABUS_SUBJECTS.filter((s) => allowed.has(s.code));
+  return list.length > 0 ? list : [SYLLABUS_SUBJECTS[0]];
+}

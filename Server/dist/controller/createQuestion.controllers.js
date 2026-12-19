@@ -28,6 +28,13 @@ const OBJECT_ID_REGEX = /^[0-9a-fA-F]{24}$/;
 function escapeRegex(value) {
     return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
+async function getAllowedSubjectCodes(req) {
+    if (req.user?.role === "admin")
+        return null;
+    const userDoc = await User_models_js_1.User.findById(req.user.id).select("subjects").lean();
+    const raw = userDoc?.subjects?.length ? userDoc.subjects : ["9709"];
+    return raw.map((c) => Number(c)).filter((n) => !Number.isNaN(n));
+}
 async function createQuestionHandler(req, res) {
     let uploadedPublicIds = [];
     try {
@@ -150,6 +157,19 @@ async function getQuestionHandler(req, res) {
         filter.avgScorePct = { $ne: null };
     }
     try {
+        const allowedCodes = await getAllowedSubjectCodes(req);
+        if (allowedCodes !== null) {
+            if (code !== undefined) {
+                if (!allowedCodes.includes(code)) {
+                    return res.status(403).json({
+                        message: "You do not have access to this subject. Request access from Settings.",
+                    });
+                }
+            }
+            else {
+                filter.code = { $in: allowedCodes };
+            }
+        }
         const idConditions = {};
         if (bookmarked) {
             const userDoc = await User_models_js_1.User.findById(req.user.id).select("bookmarks").lean();
@@ -211,6 +231,12 @@ async function getMistakeQuestionsHandler(req, res) {
             return res.status(400).json({ message: "Invalid query parameters", errors: parsed.error.flatten() });
         }
         const { code, paper, limit } = parsed.data;
+        const allowedCodes = await getAllowedSubjectCodes(req);
+        if (allowedCodes !== null && code !== undefined && !allowedCodes.includes(code)) {
+            return res.status(403).json({
+                message: "You do not have access to this subject. Request access from Settings.",
+            });
+        }
         const userObjectId = new mongoose_1.default.Types.ObjectId(req.user.id);
         const latestAttempts = await Attempt_models_js_1.Attempt.aggregate([
             { $match: { user: userObjectId } },
@@ -232,7 +258,11 @@ async function getMistakeQuestionsHandler(req, res) {
             },
             { $unwind: "$question" },
             { $match: { "question.state": "reviewed" } },
-            ...(code && !Number.isNaN(code) ? [{ $match: { "question.code": code } }] : []),
+            ...(code !== undefined
+                ? [{ $match: { "question.code": code } }]
+                : allowedCodes !== null
+                    ? [{ $match: { "question.code": { $in: allowedCodes } } }]
+                    : []),
             ...(paper && !Number.isNaN(paper)
                 ? [
                     {
@@ -489,10 +519,16 @@ async function getMarkingSchemeHandler(req, res) {
     }
     try {
         const query = req.user?.role === "admin" ? { _id: id } : { _id: id, state: "reviewed" };
-        const question = await Questions_models_js_1.Question.findOne(query).select("marking_scheme marks questionType correctOption");
+        const question = await Questions_models_js_1.Question.findOne(query).select("code marking_scheme marks questionType correctOption");
         if (!question) {
             return res.status(404).json({
                 message: "Question not found",
+            });
+        }
+        const allowedCodes = await getAllowedSubjectCodes(req);
+        if (allowedCodes !== null && !allowedCodes.includes(question.code)) {
+            return res.status(403).json({
+                message: "You do not have access to this subject. Request access from Settings.",
             });
         }
         const ms = question.marking_scheme?.url

@@ -124,6 +124,13 @@ function formatUser(user) {
         examSession: user.examSession ?? "May/June 2026",
         subjects: user.subjects ?? ["9709"],
         onboardingCompleted: Boolean(user.onboardingCompleted),
+        subjectRequests: (user.subjectRequests ?? []).map((r) => ({
+            code: r.code,
+            reason: r.reason ?? "",
+            status: r.status,
+            requestedAt: r.requestedAt,
+            reviewedAt: r.reviewedAt,
+        })),
     };
 }
 function createVerifyUrl(userId) {

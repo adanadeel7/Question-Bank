@@ -5,7 +5,7 @@ import { useAuth } from "../context/AuthContext";
 import { useTopicStats, type TopicRow } from "../hooks/useTopicStats";
 import { getMistakeQuestionsRequest, type ApiQuestion } from "../lib/api";
 import { buildDrillQuestions } from "../lib/drill";
-import { SYLLABUS_SUBJECTS, getPaper, getSubject } from "../lib/syllabus";
+import { SYLLABUS_SUBJECTS, getAccessibleSubjects, getPaper, getSubject } from "../lib/syllabus";
 
 const DRILL_LENGTH = 8;
 
@@ -13,17 +13,8 @@ export function Dashboard() {
   const navigate = useNavigate();
   const { user } = useAuth();
 
-  const enrolledCodes = useMemo(() => {
-    const raw = user?.subjects ?? [];
-    return new Set(raw.map((c) => Number(c)).filter((n) => !Number.isNaN(n)));
-  }, [user?.subjects]);
-
-  const defaultSubjectCode = useMemo(() => {
-    for (const s of SYLLABUS_SUBJECTS) {
-      if (enrolledCodes.has(s.code)) return s.code;
-    }
-    return SYLLABUS_SUBJECTS[0].code;
-  }, [enrolledCodes]);
+  const accessibleSubjects = useMemo(() => getAccessibleSubjects(user), [user]);
+  const defaultSubjectCode = accessibleSubjects[0].code;
 
   const [subjectCode, setSubjectCode] = useState<number>(defaultSubjectCode);
   const [paperNum, setPaperNum] = useState<number>(() => getSubject(defaultSubjectCode).papers[0].paper);
@@ -86,7 +77,7 @@ export function Dashboard() {
             onChange={(e) => handleSubjectChange(Number(e.target.value))}
             className="cursor-pointer rounded-lg border border-line bg-surface px-3 py-2 font-body text-sm font-medium text-ink"
           >
-            {SYLLABUS_SUBJECTS.map((s) => {
+            {accessibleSubjects.map((s) => {
               const liveCount = catalog?.subjects?.find((c) => c.code === s.code)?.count;
               return (
                 <option key={s.code} value={s.code}>
@@ -111,6 +102,14 @@ export function Dashboard() {
               );
             })}
           </select>
+          {accessibleSubjects.length < SYLLABUS_SUBJECTS.length && (
+            <Link
+              to="/settings#subjects"
+              className="ml-1 text-xs font-medium text-graphite hover:text-cobalt hover:underline"
+            >
+              Request more subjects
+            </Link>
+          )}
         </div>
 
         {loading && <p className="text-graphite">Loading metrics…</p>}

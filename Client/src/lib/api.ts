@@ -17,6 +17,14 @@ export function setAuthCallbacks(callbacks: {
   onAuthExpired = callbacks.onExpired;
 }
 
+export interface ApiSubjectRequest {
+  code: string;
+  reason?: string;
+  status: "pending" | "approved" | "rejected";
+  requestedAt: string;
+  reviewedAt?: string;
+}
+
 export interface ApiUser {
   id: string;
   name?: string;
@@ -27,6 +35,7 @@ export interface ApiUser {
   examSession?: string;
   subjects?: string[];
   onboardingCompleted?: boolean;
+  subjectRequests?: ApiSubjectRequest[];
 }
 
 export class ApiError extends Error {
@@ -409,12 +418,19 @@ export interface ApiTopicStats {
   timeTaken?: number;
 }
 
+export interface ApiDailyActivity {
+  date: string;
+  count: number;
+  accuracyPct: number;
+}
+
 export interface ApiUserStats {
   topics: Record<string, ApiTopicStats>;
   totalAttempted: number;
   totalMarksScored: number;
   totalMarksPossible: number;
   totalTimeTaken?: number;
+  dailyActivity?: ApiDailyActivity[];
 }
 
 export function getMyStatsRequest() {
@@ -482,6 +498,7 @@ export interface AdminOverviewResponse {
     newLast7Days: number;
     newLast30Days: number;
     activeLast7Days: number;
+    pendingSubjectRequests?: number;
   };
   activity: {
     totalAttempts: number;
@@ -565,5 +582,39 @@ export function verifyAdminUserRequest(id: string) {
 export function deleteAdminUserRequest(id: string) {
   return request<{ message: string }>(`/admin/users/${id}`, {
     method: "DELETE",
+  });
+}
+
+export function requestSubjectAccessRequest(code: string, reason?: string) {
+  return request<{ message: string; user: ApiUser }>("/me/subject-requests", {
+    method: "POST",
+    body: JSON.stringify({ code, reason }),
+  });
+}
+
+export interface AdminSubjectRequestItem {
+  userId: string;
+  name: string;
+  email: string;
+  currentSubjects: string[];
+  code: string;
+  reason: string;
+  requestedAt: string;
+}
+
+export function getAdminSubjectRequestsRequest() {
+  return request<{ requests: AdminSubjectRequestItem[] }>("/admin/subject-requests", {
+    method: "GET",
+  });
+}
+
+export function resolveSubjectRequestRequest(
+  userId: string,
+  code: string,
+  action: "approve" | "reject",
+) {
+  return request<{ message: string }>(`/admin/users/${userId}/subject-requests/${code}`, {
+    method: "PATCH",
+    body: JSON.stringify({ action }),
   });
 }

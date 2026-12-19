@@ -8,37 +8,37 @@ import { SYLLABUS_SUBJECTS, getPaper, getSubject, topicLabel } from "../lib/syll
 const STEPS = [
   {
     n: "01",
-    title: "Filter by topic, paper, or keyword",
-    body: "Choose your Cambridge subject, paper component, syllabus topic, exam series, year range, variant, or difficulty band. Search inside question text or print a clean worksheet for offline paper practice.",
+    title: "Filter by topic or keyword",
+    body: "Pick a subject, paper, topic, year, or difficulty — or print a worksheet.",
   },
   {
     n: "02",
-    title: "Solve real past-paper questions",
-    body: "Work through human-reviewed structured, essay, and Paper 1 MCQ crops with full-screen zoom, mark counts, bookmarks, and keyboard shortcuts that stay out of your way.",
+    title: "Solve past-paper crops",
+    body: "Practise structured, essay, and Paper 1 MCQ questions with full-screen zoom and bookmarks.",
   },
   {
     n: "03",
-    title: "Mark, track pace, and redo mistakes",
-    body: "Check official Cambridge marking schemes or instant MCQ keys, log your marks and minutes per mark, and drill any question you scored under 70% on with one click.",
+    title: "Mark & redo mistakes",
+    body: "Check official mark schemes, track your pace (min/mark), and retry weak questions in one click.",
   },
 ];
 
 const QA_ITEMS = [
   {
-    q: "Which Cambridge International AS & A-Level subjects are covered?",
-    a: "Questionbank indexes five Cambridge A-Level syllabuses: Mathematics (9709), Physics (9702), Chemistry (9701), Computer Science (9618), and Business (9609). Coverage spans AS and A-Level components from recent 2016–2026 exam series, with new papers added continuously as crops pass review.",
+    q: "Which Cambridge A-Level subjects are covered?",
+    a: "Maths (9709), Physics (9702), Chemistry (9701), Computer Science (9618), and Business (9609) across 2016–2026 papers.",
   },
   {
-    q: "How does topical past-paper revision improve A-Level exam scores?",
-    a: "Practising by syllabus topic lets you drill one weak area at a time instead of hunting through full exam booklets. Combined with mistake redo drills and minutes-per-mark pace tracking, you quickly close topic gaps and build exam-day speed before sitting full timed papers.",
+    q: "Are official marking schemes and MCQs included?",
+    a: "Yes. Every structured question includes its official mark scheme, and Paper 1 MCQs grade automatically.",
   },
   {
-    q: "Are official Cambridge marking schemes and Paper 1 MCQs included?",
-    a: "Yes. Every structured and essay question is paired with its matching official Cambridge marking scheme crop so you can self-mark method and accuracy marks. Paper 1 multiple-choice questions for Physics (9702) and Chemistry (9701) grade automatically against the official answer key.",
+    q: "How does it help raise exam grades?",
+    a: "You drill weak topics directly, track minutes per mark against exam pace, and redo mistakes in one click.",
   },
   {
-    q: "Is Questionbank completely free for students?",
-    a: "Yes. Core topical practice, official marking schemes, mistake redo drills, bookmarks, exam-pace tracking, and printable worksheets are 100% free with no subscription or credit card required. Every question crop is human-reviewed against official exam papers before publishing.",
+    q: "Is Questionbank free?",
+    a: "Yes — 100% free with no subscription. Every question crop is human-reviewed before publishing.",
   },
 ];
 
@@ -177,8 +177,8 @@ export function Landing() {
             <h1 className="mb-[18px] font-display text-[44px] font-semibold leading-[1.08] tracking-[-0.5px] max-[980px]:text-[36px] max-[600px]:text-[29px]">
               Free Cambridge A-Level topical past papers.
             </h1>
-            <p className="mb-[26px] max-w-[46ch] text-lg leading-[1.6] text-graphite">
-              Practise real past-paper questions by syllabus topic across Mathematics (9709), Physics (9702), Chemistry (9701), Computer Science (9618), and Business (9609) — with official marking schemes, mistake redo drills, and exam-pace tracking.
+            <p className="mb-[26px] max-w-[44ch] text-lg leading-[1.6] text-graphite">
+              Practise Maths, Physics, Chemistry, CS, and Business by topic — with official mark schemes, mistake drills, and pace tracking.
             </p>
             <div className="mb-[30px] flex flex-wrap items-center gap-3.5">
               <Link to={user ? "/dashboard" : "/signup"} className="rounded-lg bg-cobalt px-7 py-4 text-[17px] font-semibold text-cobalt-ink transition-colors hover:bg-cobalt-press hover:no-underline">
@@ -439,14 +439,14 @@ export function Landing() {
         </section>
 
         <section className="mx-auto max-w-[1360px] border-t border-line px-10 py-[50px] max-[600px]:px-[18px]">
-          <h2 className="mb-6 font-display text-[26px] font-semibold">Common questions about A-Level topical practice</h2>
-          <div className="grid grid-cols-2 gap-x-12 gap-y-7 max-[820px]:grid-cols-1">
+          <h2 className="mb-6 font-display text-[26px] font-semibold">FAQ</h2>
+          <div className="grid grid-cols-2 gap-x-12 gap-y-6 max-[820px]:grid-cols-1">
             {QA_ITEMS.map((item) => (
-              <div key={item.q} className="border-t border-line pt-4">
-                <h3 className="mb-2 font-display text-[17px] font-semibold leading-snug text-ink">
+              <div key={item.q} className="border-t border-line pt-3.5">
+                <h3 className="mb-1.5 font-display text-[16px] font-semibold leading-snug text-ink">
                   {item.q}
                 </h3>
-                <p className="text-[15px] leading-[1.6] text-graphite">{item.a}</p>
+                <p className="text-[14px] leading-[1.55] text-graphite">{item.a}</p>
               </div>
             ))}
           </div>
@@ -458,8 +458,8 @@ export function Landing() {
               <h2 className="mb-2.5 max-w-[28ch] font-display text-[30px] font-semibold">
                 {user ? "Ready to pick up where you left off?" : "Start revising by topic for free."}
               </h2>
-              <p className="max-w-[50ch] text-base text-graphite">
-                Create a free student account to save attempt history, drill your mistakes, bookmark tricky questions, and track mastery across every Cambridge paper.
+              <p className="max-w-[46ch] text-base text-graphite">
+                Save your progress, redo mistakes, and track mastery across every Cambridge paper.
               </p>
             </div>
             <Link to={user ? "/dashboard" : "/signup"} className="rounded-lg bg-cobalt px-7 py-4 text-[17px] font-semibold text-cobalt-ink transition-colors hover:bg-cobalt-press hover:no-underline">
@@ -475,8 +475,8 @@ export function Landing() {
         <Link to={user ? "/dashboard" : "/login"} className="text-sm text-graphite hover:text-ink">
           {user ? "Dashboard" : "Log in"}
         </Link>
-        <span className="ml-auto max-w-[64ch] text-[13px] leading-[1.5] text-graphite">
-          Every cropped question and syllabus tag is human-reviewed before publishing. Past-paper questions and marking schemes are the copyright of Cambridge Assessment International Education. Questionbank is not affiliated with or endorsed by Cambridge.
+        <span className="ml-auto max-w-[56ch] text-[13px] leading-[1.5] text-graphite">
+          Human-reviewed crops. Past papers are copyright of Cambridge Assessment International Education. Not affiliated with Cambridge.
         </span>
       </footer>
     </div>

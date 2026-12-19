@@ -282,10 +282,12 @@ export function PracticeSession() {
     score === null
       ? ""
       : frac === 1
-        ? "Full marks recorded."
-        : frac > 0
-          ? "Partial marks recorded."
-          : "Zero marks recorded.";
+        ? "Full marks — nailed it."
+        : frac >= 0.7
+          ? "Strong attempt recorded."
+          : frac > 0
+            ? "Partial marks — saved to Mistake Bank for later retry."
+            : "Zero marks — saved to Mistake Bank so you can retry it.";
 
   const mins = Math.floor(seconds / 60);
   const secs = seconds % 60;
@@ -459,14 +461,17 @@ export function PracticeSession() {
                   </div>
                 ) : (
                   <div className="mt-5 flex flex-wrap items-center gap-4 border-t border-line pt-4">
-                    <div>
+                    <div
+                      key={`${q._id}-${selectedOption}`}
+                      className={selectedOption === correctOption ? "animate-score-full" : "animate-score-low"}
+                    >
                       {selectedOption === correctOption ? (
                         <p className="font-display text-lg font-semibold" style={{ color: "#15803d" }}>
                           Correct — answer is {correctOption} ({q.marks}/{q.marks})
                         </p>
                       ) : (
                         <p className="font-display text-lg font-semibold text-ember">
-                          Incorrect — you picked {selectedOption}, the right answer is {correctOption} (0/{q.marks})
+                          Incorrect — you picked {selectedOption}, the right answer is {correctOption} (0/{q.marks}) · saved to Mistake Bank
                         </p>
                       )}
                     </div>
@@ -564,12 +569,26 @@ export function PracticeSession() {
                 </div>
 
                 {score !== null && (
-                  <div className="animate-total-in mt-[22px] flex flex-wrap items-center gap-[18px]">
+                  <div
+                    key={`${q._id}-score-${score}`}
+                    className={`mt-[22px] flex flex-wrap items-center gap-[18px] ${
+                      frac === 1
+                        ? "animate-score-full"
+                        : frac < 0.4
+                          ? "animate-score-low"
+                          : "animate-total-in"
+                    }`}
+                  >
                     <div className="flex items-baseline gap-1.5 font-display [font-variant-numeric:tabular-nums]">
-                      <span className="text-[44px] font-semibold leading-none text-ember">{score}</span>
+                      <span
+                        className="text-[44px] font-semibold leading-none"
+                        style={{ color: frac === 1 ? "#15803d" : "var(--color-ember)" }}
+                      >
+                        {score}
+                      </span>
                       <span className="text-xl font-medium text-graphite">/ {q.marks}</span>
                     </div>
-                    <span className="max-w-[240px] text-sm leading-[1.5] text-graphite">{scoreNote}</span>
+                    <span className="max-w-[260px] text-sm leading-[1.5] text-graphite">{scoreNote}</span>
                     <button
                       type="button"
                       onClick={() => void doNext()}

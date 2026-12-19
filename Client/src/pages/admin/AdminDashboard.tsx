@@ -215,7 +215,18 @@ export function AdminDashboard() {
             {/* User & Engagement Snapshot */}
             <section className="border border-admin-line bg-surface px-5 pb-5 pt-[18px]">
               <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2.5">
-                <h2 className="font-display text-[15px] font-semibold">Users & engagement</h2>
+                <div className="flex flex-wrap items-baseline gap-3">
+                  <h2 className="font-display text-[15px] font-semibold">Users & engagement</h2>
+                  {(data.users.pendingSubjectRequests ?? 0) > 0 && (
+                    <Link
+                      to="/admin/users"
+                      className="text-xs font-semibold text-ember hover:underline"
+                    >
+                      {data.users.pendingSubjectRequests} pending subject{" "}
+                      {data.users.pendingSubjectRequests === 1 ? "request" : "requests"} →
+                    </Link>
+                  )}
+                </div>
                 <Link to="/admin/users" className="text-[13px] font-medium text-cobalt hover:underline">
                   Manage all users →
                 </Link>

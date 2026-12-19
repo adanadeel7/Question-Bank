@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import {
   getMyStatsRequest,
   getPublicCatalogRequest,
+  type ApiDailyActivity,
   type PublicCatalogResponse,
 } from "../lib/api";
 import { getTopicsForComponent } from "../lib/syllabus";
@@ -25,6 +26,7 @@ export function useTopicStats(code = 9709, paper = 1) {
   const [totalMarksScored, setTotalMarksScored] = useState(0);
   const [totalMarksPossible, setTotalMarksPossible] = useState(0);
   const [totalTimeTaken, setTotalTimeTaken] = useState(0);
+  const [dailyActivity, setDailyActivity] = useState<ApiDailyActivity[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -82,6 +84,7 @@ export function useTopicStats(code = 9709, paper = 1) {
         setTotalMarksScored(statsRes.stats.totalMarksScored);
         setTotalMarksPossible(statsRes.stats.totalMarksPossible);
         setTotalTimeTaken(statsRes.stats.totalTimeTaken ?? 0);
+        setDailyActivity(statsRes.stats.dailyActivity ?? []);
       })
       .catch((err) => {
         if (!cancelled) setError(err instanceof Error ? err.message : "Could not load your stats");
@@ -103,6 +106,7 @@ export function useTopicStats(code = 9709, paper = 1) {
   return {
     rows,
     catalog,
+    dailyActivity,
     totalAttempted,
     totalMarksScored,
     totalMarksPossible,

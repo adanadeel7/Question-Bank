@@ -21,6 +21,13 @@ function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+async function getAllowedSubjectCodes(req: Request): Promise<number[] | null> {
+  if (req.user?.role === "admin") return null;
+  const userDoc = await User.findById(req.user!.id).select("subjects").lean();
+  const raw = userDoc?.subjects?.length ? userDoc.subjects : ["9709"];
+  return raw.map((c) => Number(c)).filter((n) => !Number.isNaN(n));
+}
+
 async function createQuestionHandler(req: Request, res: Response) {
   let uploadedPublicIds: string[] = [];
   try {
@@ -163,6 +170,19 @@ async function getQuestionHandler(req: Request, res: Response) {
   }
 
   try {
+    const allowedCodes = await getAllowedSubjectCodes(req);
+    if (allowedCodes !== null) {
+      if (code !== undefined) {
+        if (!allowedCodes.includes(code)) {
+          return res.status(403).json({
+            message: "You do not have access to this subject. Request access from Settings.",
+          });
+        }
+      } else {
+        filter.code = { $in: allowedCodes };
+      }
+    }
+
     const idConditions: Record<string, unknown> = {};
 
     if (bookmarked) {
@@ -234,6 +254,12 @@ async function getMistakeQuestionsHandler(req: Request, res: Response) {
       return res.status(400).json({ message: "Invalid query parameters", errors: parsed.error.flatten() });
     }
     const { code, paper, limit } = parsed.data;
+    const allowedCodes = await getAllowedSubjectCodes(req);
+    if (allowedCodes !== null && code !== undefined && !allowedCodes.includes(code)) {
+      return res.status(403).json({
+        message: "You do not have access to this subject. Request access from Settings.",
+      });
+    }
 
     const userObjectId = new mongoose.Types.ObjectId(req.user!.id);
 
@@ -279,7 +305,11 @@ async function getMistakeQuestionsHandler(req: Request, res: Response) {
       },
       { $unwind: "$question" },
       { $match: { "question.state": "reviewed" } },
-      ...(code && !Number.isNaN(code) ? [{ $match: { "question.code": code } }] : []),
+      ...(code !== undefined
+        ? [{ $match: { "question.code": code } }]
+        : allowedCodes !== null
+          ? [{ $match: { "question.code": { $in: allowedCodes } } }]
+          : []),
       ...(paper && !Number.isNaN(paper)
         ? [
             {
@@ -559,12 +589,19 @@ async function getMarkingSchemeHandler(req: Request, res: Response) {
     const query =
       req.user?.role === "admin" ? { _id: id } : { _id: id, state: "reviewed" as const };
     const question = await Question.findOne(query).select(
-      "marking_scheme marks questionType correctOption",
+      "code marking_scheme marks questionType correctOption",
     );
 
     if (!question) {
       return res.status(404).json({
         message: "Question not found",
+      });
+    }
+
+    const allowedCodes = await getAllowedSubjectCodes(req);
+    if (allowedCodes !== null && !allowedCodes.includes(question.code)) {
+      return res.status(403).json({
+        message: "You do not have access to this subject. Request access from Settings.",
       });
     }
 

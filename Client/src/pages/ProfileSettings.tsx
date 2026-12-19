@@ -4,16 +4,20 @@ import { NavRail } from "../components/NavRail";
 import { useAuth } from "../context/AuthContext";
 import { useTheme, type ThemePreference } from "../context/ThemeContext";
 import { forgotPasswordRequest } from "../lib/api";
+import { SYLLABUS_SUBJECTS } from "../lib/syllabus";
 
 const SESSIONS = ["May/June 2026", "Oct/Nov 2026", "Feb/Mar 2026", "Not sure yet"];
 
 export function ProfileSettings() {
-  const { user, logout, updateProfile, deleteAccount } = useAuth();
+  const { user, logout, updateProfile, requestSubjectAccess, deleteAccount } = useAuth();
   const { preference, setPreference } = useTheme();
   const navigate = useNavigate();
   const [session, setSession] = useState(user?.examSession ?? "May/June 2026");
   const [saved, setSaved] = useState(false);
   const [saveError, setSaveError] = useState("");
+  const [reqBusyCode, setReqBusyCode] = useState<string | null>(null);
+  const [reqMessage, setReqMessage] = useState("");
+  const [reqError, setReqError] = useState("");
   const [pwState, setPwState] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const [pwError, setPwError] = useState("");
   const [deleteState, setDeleteState] = useState<"idle" | "confirming" | "deleting">("idle");
@@ -75,6 +79,21 @@ export function ProfileSettings() {
     }
   }
 
+  async function handleRequestSubject(code: string, name: string) {
+    if (reqBusyCode) return;
+    setReqBusyCode(code);
+    setReqError("");
+    setReqMessage("");
+    try {
+      await requestSubjectAccess(code);
+      setReqMessage(`Requested access to ${name} (${code}). An admin will review it.`);
+    } catch (err) {
+      setReqError(err instanceof Error ? err.message : "Could not submit subject request");
+    } finally {
+      setReqBusyCode(null);
+    }
+  }
+
   async function handleSignOut() {
     await logout();
     navigate("/login");
@@ -97,7 +116,7 @@ export function ProfileSettings() {
 
         <div className="grid grid-cols-[190px_minmax(0,1fr)] items-start gap-11 max-[1000px]:grid-cols-1">
           <nav className="sticky top-[34px] flex flex-col gap-0.5 max-[1000px]:hidden">
-            {["Exam session", "Appearance", "Account"].map((label) => (
+            {["Subjects", "Exam session", "Appearance", "Account"].map((label) => (
               <a key={label} href={`#${label.toLowerCase().replace(" ", "-")}`} className="rounded-md px-2.5 py-2 text-sm font-medium text-graphite hover:bg-tint hover:text-ink hover:no-underline">
                 {label}
               </a>
@@ -105,6 +124,62 @@ export function ProfileSettings() {
           </nav>
 
           <div className="flex min-w-0 flex-col gap-10">
+            <section id="subjects">
+              <h2 className="mb-1 font-display text-[19px] font-semibold">Subjects</h2>
+              <p className="mb-3.5 text-sm text-graphite">
+                {user?.role === "admin"
+                  ? "Admin accounts have access to all subjects."
+                  : "Your subjects are locked after onboarding. Request admin approval to unlock additional subjects."}
+              </p>
+              {reqMessage && <p className="mb-3 text-sm font-medium text-cobalt">{reqMessage}</p>}
+              {reqError && <p className="mb-3 text-sm text-ember">{reqError}</p>}
+
+              <div className="divide-y divide-line rounded-xl border border-line bg-surface">
+                {SYLLABUS_SUBJECTS.map((subj) => {
+                  const codeStr = String(subj.code);
+                  const unlocked =
+                    user?.role === "admin" || (user?.subjects ?? ["9709"]).includes(codeStr);
+                  const pending = (user?.subjectRequests ?? []).some(
+                    (r) => r.code === codeStr && r.status === "pending",
+                  );
+                  return (
+                    <div
+                      key={subj.code}
+                      className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+                    >
+                      <div>
+                        <div className="text-sm font-medium text-ink">
+                          {subj.name}{" "}
+                          <span className="font-display text-xs text-graphite">{subj.code}</span>
+                        </div>
+                        <div className="text-xs text-graphite">
+                          {subj.papers.map((p) => p.shortName).join(" · ")}
+                        </div>
+                      </div>
+                      {unlocked ? (
+                        <span className="rounded border border-line bg-paper px-2.5 py-1 text-xs font-medium text-ink">
+                          Active
+                        </span>
+                      ) : pending ? (
+                        <span className="rounded border border-ember px-2.5 py-1 text-xs font-medium text-ember">
+                          Pending admin approval
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={reqBusyCode === codeStr}
+                          onClick={() => void handleRequestSubject(codeStr, subj.name)}
+                          className="cursor-pointer rounded-lg border border-cobalt bg-transparent px-3 py-1.5 text-xs font-semibold text-cobalt transition-colors hover:bg-tint disabled:opacity-50"
+                        >
+                          {reqBusyCode === codeStr ? "Requesting…" : "Request access"}
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+
             <section id="exam-session">
               <h2 className="mb-1 font-display text-[19px] font-semibold">Exam series</h2>
               <p className="mb-3.5 text-sm text-graphite">

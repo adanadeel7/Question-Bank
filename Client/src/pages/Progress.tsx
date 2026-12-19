@@ -1,16 +1,22 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { NavRail } from "../components/NavRail";
+import { StudentProgressCharts } from "../components/StudentProgressCharts";
+import { useAuth } from "../context/AuthContext";
 import { useTopicStats, type TopicRow } from "../hooks/useTopicStats";
+import type { ApiDailyActivity } from "../lib/api";
 import { buildDrillQuestions } from "../lib/drill";
-import { SYLLABUS_SUBJECTS, getPaper, getSubject } from "../lib/syllabus";
+import { getAccessibleSubjects, getPaper, getSubject } from "../lib/syllabus";
 
 export function Progress() {
   const navigate = useNavigate();
-  const [subjectCode, setSubjectCode] = useState(9709);
-  const [paperNum, setPaperNum] = useState(1);
+  const { user } = useAuth();
+  const accessibleSubjects = useMemo(() => getAccessibleSubjects(user), [user]);
+  const [subjectCode, setSubjectCode] = useState(() => accessibleSubjects[0].code);
+  const [paperNum, setPaperNum] = useState(() => accessibleSubjects[0].papers[0].paper);
   const {
     rows,
+    dailyActivity,
     totalAttempted,
     totalMarksScored,
     totalMarksPossible,
@@ -62,7 +68,7 @@ export function Progress() {
               onChange={(e) => handleSubjectChange(Number(e.target.value))}
               className="cursor-pointer rounded-lg border border-line bg-surface px-3 py-2 font-body text-sm font-medium text-ink"
             >
-              {SYLLABUS_SUBJECTS.map((s) => (
+              {accessibleSubjects.map((s) => (
                 <option key={s.code} value={s.code}>
                   {s.name} ({s.code})
                 </option>
@@ -88,6 +94,7 @@ export function Progress() {
         {!loading && !error && rows && (
           <ProgressContent
             rows={rows}
+            dailyActivity={dailyActivity}
             componentTitle={`${currentSubject.name} ${currentSubject.code} ${currentPaper.shortName}`}
             totalAttempted={totalAttempted}
             totalMarksScored={totalMarksScored}
@@ -108,6 +115,7 @@ const CAMBRIDGE_TARGET_MIN_PER_MARK = 1.46;
 
 function ProgressContent({
   rows,
+  dailyActivity,
   componentTitle,
   totalAttempted,
   totalMarksScored,
@@ -119,6 +127,7 @@ function ProgressContent({
   startingDrill,
 }: {
   rows: TopicRow[];
+  dailyActivity: ApiDailyActivity[];
   componentTitle: string;
   totalAttempted: number;
   totalMarksScored: number;
@@ -137,9 +146,15 @@ function ProgressContent({
 
   return (
     <>
-      <p className="mb-[30px] text-[15px] text-graphite">
+      <p className="mb-[24px] text-[15px] text-graphite">
         {doneQ}/{totalQ} {componentTitle} questions attempted.
       </p>
+
+      <StudentProgressCharts
+        dailyActivity={dailyActivity}
+        rows={rows}
+        componentTitle={componentTitle}
+      />
 
       <div className="grid grid-cols-[minmax(0,1.5fr)_minmax(320px,0.9fr)] items-start gap-[46px] max-[1120px]:grid-cols-1">
         <div className="min-w-0">

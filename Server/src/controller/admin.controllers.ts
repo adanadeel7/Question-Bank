@@ -48,6 +48,7 @@ export async function getAdminOverviewHandler(_req: Request, res: Response) {
       accuracyAgg,
       dailyAttemptsAgg,
       attemptsBySubjectAgg,
+      pendingSubjectRequestsAgg,
     ] = await Promise.all([
       Question.aggregate<{
         _id: { code: number; paper: number };
@@ -151,6 +152,11 @@ export async function getAdminOverviewHandler(_req: Request, res: Response) {
             totalPossible: { $sum: "$q.marks" },
           },
         },
+      ]),
+      User.aggregate<{ count: number }>([
+        { $unwind: "$subjectRequests" },
+        { $match: { "subjectRequests.status": "pending" } },
+        { $count: "count" },
       ]),
     ]);
 
@@ -266,6 +272,7 @@ export async function getAdminOverviewHandler(_req: Request, res: Response) {
         newLast7Days,
         newLast30Days,
         activeLast7Days: activeUsers7dAgg.length,
+        pendingSubjectRequests: pendingSubjectRequestsAgg[0]?.count ?? 0,
       },
       activity: {
         totalAttempts,
@@ -516,6 +523,113 @@ export async function deleteAdminUserHandler(req: Request, res: Response) {
     return res.status(200).json({ message: "User deleted" });
   } catch (error) {
     console.error("Delete user error:", error);
+    return res.status(500).json({ message: "Internal Error" });
+  }
+}
+
+const resolveSubjectRequestSchema = z.object({
+  action: z.enum(["approve", "reject"]),
+});
+
+export async function getAdminSubjectRequestsHandler(_req: Request, res: Response) {
+  try {
+    const users = await User.find({ "subjectRequests.status": "pending" })
+      .select("name email subjects subjectRequests")
+      .lean();
+
+    const requests: {
+      userId: string;
+      name: string;
+      email: string;
+      currentSubjects: string[];
+      code: string;
+      reason: string;
+      requestedAt: Date;
+    }[] = [];
+
+    for (const u of users) {
+      for (const r of u.subjectRequests ?? []) {
+        if (r.status === "pending") {
+          requests.push({
+            userId: String(u._id),
+            name: u.name,
+            email: u.email,
+            currentSubjects: u.subjects ?? [],
+            code: r.code,
+            reason: r.reason ?? "",
+            requestedAt: r.requestedAt,
+          });
+        }
+      }
+    }
+
+    requests.sort(
+      (a, b) => new Date(b.requestedAt).getTime() - new Date(a.requestedAt).getTime(),
+    );
+
+    return res.status(200).json({ requests });
+  } catch (error) {
+    console.error("Get subject requests error:", error);
+    return res.status(500).json({ message: "Internal Error" });
+  }
+}
+
+export async function resolveSubjectRequestHandler(req: Request, res: Response) {
+  try {
+    const id = String(req.params.id);
+    const code = String(req.params.code);
+    if (!OBJECT_ID_REGEX.test(id)) {
+      return res.status(400).json({ message: "Invalid user ID" });
+    }
+    const validCodes = new Set(SYLLABUS_SUBJECTS.map((s) => String(s.code)));
+    if (!validCodes.has(code)) {
+      return res.status(400).json({ message: "Invalid subject code" });
+    }
+
+    const parsed = resolveSubjectRequestSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ message: "Invalid action", errors: parsed.error.flatten() });
+    }
+
+    const { action } = parsed.data;
+    const nextStatus = action === "approve" ? "approved" : "rejected";
+
+    const updateOp: Record<string, unknown> = {
+      $set: {
+        "subjectRequests.$[elem].status": nextStatus,
+        "subjectRequests.$[elem].reviewedAt": new Date(),
+      },
+    };
+    if (action === "approve") {
+      updateOp.$addToSet = { subjects: code };
+    }
+
+    const updated = await User.findByIdAndUpdate(id, updateOp, {
+      arrayFilters: [{ "elem.code": code, "elem.status": "pending" }],
+      returnDocument: "after",
+    }).select("name email subjects subjectRequests");
+
+    if (!updated) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    console.info(
+      "[ADMIN_AUDIT]",
+      JSON.stringify({
+        action: `${action}_subject_request`,
+        actorId: req.user?.id,
+        targetUserId: id,
+        subjectCode: code,
+        at: new Date().toISOString(),
+      }),
+    );
+
+    return res.status(200).json({
+      message: action === "approve" ? `Approved access to ${code}` : `Rejected request for ${code}`,
+      user: updated,
+    });
+  } catch (error) {
+    console.error("Resolve subject request error:", error);
     return res.status(500).json({ message: "Internal Error" });
   }
 }

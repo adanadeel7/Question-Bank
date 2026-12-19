@@ -2,10 +2,13 @@ import { useCallback, useEffect, useState } from "react";
 import {
   deleteAdminUserRequest,
   getAdminOverviewRequest,
+  getAdminSubjectRequestsRequest,
   getAdminUsersRequest,
+  resolveSubjectRequestRequest,
   updateAdminUserRoleRequest,
   verifyAdminUserRequest,
   type AdminOverviewResponse,
+  type AdminSubjectRequestItem,
   type AdminUserItem,
 } from "../../lib/api";
 import { AdminHeader } from "../../components/admin/AdminHeader";
@@ -24,6 +27,7 @@ function formatDate(iso: string | null): string {
 export function AdminUsers() {
   const { user: currentUser } = useAuth();
   const [overview, setOverview] = useState<AdminOverviewResponse | null>(null);
+  const [subjectRequests, setSubjectRequests] = useState<AdminSubjectRequestItem[]>([]);
   const [users, setUsers] = useState<AdminUserItem[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -42,6 +46,9 @@ export function AdminUsers() {
   const loadOverview = useCallback(() => {
     getAdminOverviewRequest()
       .then((res) => setOverview(res))
+      .catch(() => {});
+    getAdminSubjectRequestsRequest()
+      .then((res) => setSubjectRequests(res.requests))
       .catch(() => {});
   }, []);
 
@@ -112,6 +119,35 @@ export function AdminUsers() {
       loadOverview();
     } catch (err) {
       setRowError(err instanceof Error ? err.message : "Could not verify user");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleResolveRequest(
+    reqItem: AdminSubjectRequestItem,
+    action: "approve" | "reject",
+  ) {
+    const key = `${reqItem.userId}:${reqItem.code}`;
+    setRowError("");
+    setBusyId(key);
+    try {
+      await resolveSubjectRequestRequest(reqItem.userId, reqItem.code, action);
+      setSubjectRequests((prev) =>
+        prev.filter((r) => !(r.userId === reqItem.userId && r.code === reqItem.code)),
+      );
+      if (action === "approve") {
+        setUsers((prev) =>
+          prev.map((u) =>
+            u._id === reqItem.userId && !u.subjects.includes(reqItem.code)
+              ? { ...u, subjects: [...u.subjects, reqItem.code] }
+              : u,
+          ),
+        );
+      }
+      loadOverview();
+    } catch (err) {
+      setRowError(err instanceof Error ? err.message : "Could not update subject request");
     } finally {
       setBusyId(null);
     }
@@ -197,6 +233,64 @@ export function AdminUsers() {
               </div>
             </div>
           </div>
+        )}
+
+        {/* Pending Subject Access Requests */}
+        {subjectRequests.length > 0 && (
+          <section className="mb-6 border border-ember bg-surface px-5 pb-4 pt-4">
+            <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="font-display text-[15px] font-semibold text-admin-ink">
+                Pending subject access requests ({subjectRequests.length})
+              </h2>
+              <span className="text-xs text-admin-graphite">
+                Approving unlocks the subject immediately for the student.
+              </span>
+            </div>
+            <div className="divide-y divide-admin-line border-t border-admin-line">
+              {subjectRequests.map((reqItem) => {
+                const key = `${reqItem.userId}:${reqItem.code}`;
+                const subjName = SUBJECT_NAME_BY_CODE.get(reqItem.code) ?? reqItem.code;
+                return (
+                  <div
+                    key={key}
+                    className="flex flex-wrap items-center justify-between gap-3 py-2.5 text-[13px]"
+                  >
+                    <div>
+                      <span className="font-medium text-admin-ink">{reqItem.name}</span>{" "}
+                      <span className="text-xs text-admin-graphite">({reqItem.email})</span>
+                      <span className="mx-2 text-admin-graphite">→</span>
+                      <strong className="font-semibold text-cobalt">
+                        {subjName} ({reqItem.code})
+                      </strong>
+                      {reqItem.reason && (
+                        <div className="mt-0.5 text-xs text-admin-graphite">
+                          Note: {reqItem.reason}
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2.5 text-xs font-semibold">
+                      <button
+                        type="button"
+                        disabled={busyId === key}
+                        onClick={() => void handleResolveRequest(reqItem, "approve")}
+                        className="cursor-pointer border-none bg-cobalt px-3 py-1.5 text-cobalt-ink hover:bg-cobalt-press disabled:opacity-50"
+                      >
+                        Approve
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busyId === key}
+                        onClick={() => void handleResolveRequest(reqItem, "reject")}
+                        className="cursor-pointer border border-ember bg-transparent px-3 py-1.5 text-ember hover:bg-[rgba(184,87,8,.08)] disabled:opacity-50"
+                      >
+                        Reject
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
         )}
 
         {/* Filters */}
