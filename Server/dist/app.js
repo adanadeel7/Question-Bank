@@ -10,6 +10,7 @@ const express_rate_limit_1 = __importDefault(require("express-rate-limit"));
 const multer_1 = __importDefault(require("multer"));
 const auth_routes_js_1 = __importDefault(require("./routes/auth.routes.js"));
 const createQuestionAdmin_routes_js_1 = __importDefault(require("./routes/createQuestionAdmin.routes.js"));
+const admin_routes_js_1 = __importDefault(require("./routes/admin.routes.js"));
 const createQuestionUser_js_1 = __importDefault(require("./routes/createQuestionUser.js"));
 const attempts_routes_js_1 = __importDefault(require("./routes/attempts.routes.js"));
 const me_routes_js_1 = __importDefault(require("./routes/me.routes.js"));
@@ -53,6 +54,7 @@ app.get("/health", (_req, res) => {
 });
 app.use("/auth", authLimiter, auth_routes_js_1.default);
 app.use("/admin/questions", createQuestionAdmin_routes_js_1.default);
+app.use("/admin", admin_routes_js_1.default);
 app.use("/questions", createQuestionUser_js_1.default);
 app.use("/attempts", attempts_routes_js_1.default);
 app.use("/me", me_routes_js_1.default);

@@ -6,10 +6,10 @@ import { getPublicCatalogRequest, type PublicCatalogResponse } from "../../lib/a
 import { SYLLABUS_SUBJECTS } from "../../lib/syllabus";
 
 const SESSIONS = [
-  { name: "May/June 2026", detail: "The main session. Most students sit this one." },
-  { name: "Oct/Nov 2026", detail: "The November series." },
-  { name: "Feb/Mar 2026", detail: "India and a few other centres only." },
-  { name: "Not sure yet", detail: "We will drill everything evenly until you decide." },
+  { name: "May/June 2026", detail: "Primary Cambridge exam series." },
+  { name: "Oct/Nov 2026", detail: "Autumn exam series." },
+  { name: "Feb/Mar 2026", detail: "March series (select centres)." },
+  { name: "Not set", detail: "Balanced distribution across all topics." },
 ];
 
 type Step = "subjects" | "session" | "done";
@@ -79,11 +79,11 @@ export function Onboarding() {
     return (
       <AuthLayout
         stepLabel="Step 1 of 2"
-        heading="Which subjects are you sitting?"
-        subheading="Pick the ones you want to practise. You can change this later in settings."
-        footNote="You can change your subjects and exam session at any time in settings."
-        asideHeading="Why we ask"
-        asideBlurb="Your subjects decide which question bank we draw from, and nothing else. No email about any of it."
+        heading="Select subjects"
+        subheading="Choose active Cambridge A-Level subjects. Preferences can be modified in Settings."
+        footNote="Subject selection and exam series can be updated at any time in Settings."
+        asideHeading="Scope"
+        asideBlurb="Selected subjects determine default question bank filters and dashboard analytics."
       >
         <div className="grid max-w-[620px] grid-cols-2 gap-[10px] max-[940px]:grid-cols-1">
           {subjectList.map((s) => {
@@ -119,7 +119,7 @@ export function Onboarding() {
             ? `${subjects.length} ${subjects.length === 1 ? "subject" : "subjects"} selected, ${totalQuestions.toLocaleString(
                 "en-GB",
               )} reviewed questions available.`
-            : "Pick at least one subject to carry on."}
+            : "Select at least one subject to continue."}
         </p>
         <button
           type="button"
@@ -131,7 +131,7 @@ export function Onboarding() {
             opacity: subjects.length ? 1 : 0.45,
           }}
         >
-          Next, your exam session
+          Continue
         </button>
       </AuthLayout>
     );
@@ -141,11 +141,11 @@ export function Onboarding() {
     return (
       <AuthLayout
         stepLabel="Step 2 of 2"
-        heading="When do you sit them?"
-        subheading="This sets your pace. Nothing here is locked in — you can move it in settings."
-        footNote="You can change your subjects and exam session at any time in settings."
-        asideHeading="Why we ask"
-        asideBlurb="Your session sets the pace. A May/June candidate gets pushed harder on weak topics closer to exam season."
+        heading="Target exam series"
+        subheading="Set the target exam session. This can be changed in Settings."
+        footNote="Subject selection and exam series can be updated at any time in Settings."
+        asideHeading="Pacing"
+        asideBlurb="Target exam series calibrates session recommendations and mastery prioritization."
       >
         <div className="grid max-w-[620px] grid-cols-2 gap-[10px] max-[600px]:grid-cols-1">
           {SESSIONS.map((s) => {
@@ -170,10 +170,10 @@ export function Onboarding() {
         {error && <p className="mt-3 text-sm text-ember">{error}</p>}
         <p className="mb-[26px] mt-4 text-sm text-graphite">
           {session
-            ? session === "Not sure yet"
-              ? "We will spread practice across every topic until you set a session."
-              : `Targeting ${session}. You can adjust this anytime in settings.`
-            : "Pick a session to carry on."}
+            ? session === "Not set"
+              ? "Practice is distributed evenly across all selected topics."
+              : `Target series: ${session}.`
+            : "Select an exam series to continue."}
         </p>
         <div className="flex flex-wrap gap-[10px]">
           <button
@@ -204,11 +204,11 @@ export function Onboarding() {
 
   return (
     <AuthLayout
-      heading="That is everything."
-      subheading="Your first drill is built from the topics you have not attempted yet."
-      footNote="You can change any of this later from settings."
-      asideHeading="What we set up"
-      asideBlurb="Saved to your account. You can change any of this later from settings."
+      heading="Configuration saved"
+      subheading="Initial practice sessions prioritize unattempted syllabus topics."
+      footNote="Modify preferences at any time in Settings."
+      asideHeading="Profile summary"
+      asideBlurb="Active parameters stored on this account."
     >
       <div className="max-w-[520px] border-t-2 border-ink pt-4">
         {[
@@ -218,11 +218,11 @@ export function Onboarding() {
               .map((code) => subjectList.find((s) => s.code === code)?.name ?? code)
               .join(", "),
           },
-          { label: "Exam session", value: session || "Not set" },
-          { label: "Questions available to you", value: totalQuestions.toLocaleString("en-GB") },
+          { label: "Exam series", value: session || "Not set" },
+          { label: "Available questions", value: totalQuestions.toLocaleString("en-GB") },
           {
-            label: "First drill",
-            value: drillSize > 0 ? `Up to ${drillSize} questions` : "Add reviewed questions to begin",
+            label: "Initial session",
+            value: drillSize > 0 ? `Up to ${drillSize} questions` : "No reviewed questions available",
           },
         ].map((row) => (
           <div
@@ -241,7 +241,7 @@ export function Onboarding() {
         onClick={() => navigate("/dashboard")}
         className="mt-[26px] cursor-pointer rounded-lg border-none bg-cobalt px-7 py-4 font-body text-[17px] font-semibold text-cobalt-ink transition-colors hover:bg-cobalt-press active:translate-y-px focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-cobalt"
       >
-        Go to my dashboard
+        Open dashboard
       </button>
     </AuthLayout>
   );

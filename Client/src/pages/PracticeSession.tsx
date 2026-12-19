@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { NavRail } from "../components/NavRail";
+import { ImageLightbox, type LightboxImage } from "../components/ImageLightbox";
 import {
   createAttemptRequest,
   getMarkingSchemeRequest,
@@ -34,6 +35,7 @@ export function PracticeSession() {
   const [seconds, setSeconds] = useState(0);
   const [questionStartedAt, setQuestionStartedAt] = useState(() => Date.now());
   const [results, setResults] = useState<{ question: ApiQuestion; score: number | null }[]>([]);
+  const [lightboxId, setLightboxId] = useState<"question" | "scheme" | null>(null);
 
   const q = questions[i];
   const isMcq = q?.questionType === "mcq";
@@ -115,13 +117,21 @@ export function PracticeSession() {
     setMarkingSchemeError("");
     setSubmitError("");
     setScore(null);
+    setLightboxId(null);
     setQuestionStartedAt(Date.now());
   }
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
+      if (lightboxId !== null) return;
       const target = e.target as HTMLElement;
       if (target && /input|textarea/i.test(target.tagName)) return;
+
+      if (e.key.toLowerCase() === "f" && q) {
+        e.preventDefault();
+        setLightboxId("question");
+        return;
+      }
 
       if (isMcq) {
         const upper = e.key.toUpperCase();
@@ -176,14 +186,14 @@ export function PracticeSession() {
       <div className="grid min-h-screen grid-cols-[76px_minmax(0,1fr)] bg-paper font-body text-ink max-[760px]:grid-cols-1">
         <NavRail />
         <main className="flex flex-col items-center justify-center gap-4 px-10 text-center">
-          <h1 className="font-display text-2xl font-semibold">No session loaded</h1>
-          <p className="text-graphite">Pick some topics first and this screen will have real questions to show.</p>
+          <h1 className="font-display text-2xl font-semibold">No active session</h1>
+          <p className="text-graphite">Select topics in the session builder to load questions.</p>
           <button
             type="button"
             onClick={() => navigate("/topics")}
             className="cursor-pointer rounded-lg border-none bg-cobalt px-6 py-3 font-body text-base font-semibold text-cobalt-ink hover:bg-cobalt-press"
           >
-            Go to Topic Picker
+            Open session builder
           </button>
         </main>
       </div>
@@ -194,14 +204,37 @@ export function PracticeSession() {
     ? [
         { key: "A–D", choose: "Pick an answer" },
         { key: "Enter / →", choose: "Next question" },
+        { key: "F", choose: "Full screen" },
         { key: "S", choose: "Skip" },
       ]
     : [
         { key: "Enter", choose: "Show marking scheme" },
         { key: "0–9", choose: "Enter your marks" },
         { key: "→", choose: "Next question" },
+        { key: "F", choose: "Full screen" },
         { key: "S", choose: "Skip" },
       ];
+
+  const lightboxImages: LightboxImage[] = q
+    ? [
+        {
+          id: "question",
+          label: `Question ${q.question_number}`,
+          url: q.content.url,
+          alt: `Question ${q.question_number}`,
+        },
+        ...(!isMcq && revealed && markingScheme
+          ? [
+              {
+                id: "scheme",
+                label: "Marking scheme",
+                url: markingScheme.url,
+                alt: `Marking scheme for Question ${q.question_number}`,
+              },
+            ]
+          : []),
+      ]
+    : [];
 
   const segments = Array.from({ length: total }, (_, k) => ({
     bg: k < i ? "var(--color-cobalt)" : k === i ? "var(--color-cobalt-mid)" : "var(--color-line)",
@@ -213,12 +246,10 @@ export function PracticeSession() {
     score === null
       ? ""
       : frac === 1
-        ? "Full marks. Your topic mastery moves up."
-        : frac >= 0.6
-          ? "Most of the method marks. Mastery moves up a little."
-          : frac > 0
-            ? "Partial credit. This topic stays near the top of your drill."
-            : "Nothing yet. This topic stays a priority in your weakest-topics drill.";
+        ? "Full marks recorded."
+        : frac > 0
+          ? "Partial marks recorded."
+          : "Zero marks recorded.";
 
   const mins = Math.floor(seconds / 60);
   const secs = seconds % 60;
@@ -256,11 +287,28 @@ export function PracticeSession() {
         <div className="grid grid-cols-[repeat(auto-fit,minmax(330px,1fr))] items-start gap-[26px]">
           <section className="flex min-w-0 flex-col gap-4">
             <figure
-              className="relative m-0 overflow-hidden border border-line bg-surface shadow-sh2 transition-transform duration-[340ms]"
+              className="group relative m-0 overflow-hidden border border-line bg-surface shadow-sh2 transition-transform duration-[340ms]"
               style={{ transform: revealed && !isMcq ? "translateY(-6px)" : "none", transitionTimingFunction: "cubic-bezier(.2,.8,.2,1)" }}
             >
-              <div className="relative aspect-[16/10] w-full overflow-hidden bg-white">
+              <div
+                className="relative aspect-[16/10] w-full cursor-zoom-in overflow-hidden bg-white"
+                onClick={() => setLightboxId("question")}
+              >
                 <img src={q.content.url} alt={`Question ${q.question_number}`} className="h-full w-full object-contain" />
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setLightboxId("question");
+                  }}
+                  aria-label="View question full screen"
+                  className="absolute right-2.5 top-2.5 flex cursor-pointer items-center gap-1.5 rounded-lg border border-line bg-surface/95 px-2.5 py-1.5 text-xs font-semibold text-ink shadow-sm backdrop-blur-sm transition-colors hover:border-cobalt hover:text-cobalt"
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
+                  </svg>
+                  Full screen
+                </button>
               </div>
             </figure>
 
@@ -387,23 +435,38 @@ export function PracticeSession() {
 
           {!isMcq && revealed && markingScheme && (
             <section className="min-w-0 animate-rise-in overflow-hidden rounded-xl border border-line bg-surface shadow-sh3">
-              <header className="flex items-baseline justify-between gap-4 border-b border-line px-6 pb-4 pt-5">
-                <h2 className="font-display text-[19px] font-semibold">Marking scheme</h2>
-                <span className="text-[13px] text-graphite [font-variant-numeric:tabular-nums]">
-                  {q.code} Paper {q.paper ?? 1} V{q.variant} · {q.session} {q.year}
-                </span>
+              <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-6 pb-4 pt-5">
+                <div className="flex flex-wrap items-baseline gap-3">
+                  <h2 className="font-display text-[19px] font-semibold">Marking scheme</h2>
+                  <span className="text-[13px] text-graphite [font-variant-numeric:tabular-nums]">
+                    {q.code} Paper {q.paper ?? 1} V{q.variant} · {q.session} {q.year}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setLightboxId("scheme")}
+                  className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-line bg-paper px-2.5 py-1.5 text-xs font-semibold text-ink transition-colors hover:border-cobalt hover:text-cobalt"
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
+                  </svg>
+                  Full screen
+                </button>
               </header>
 
               <div className="animate-line-in px-6 py-5 [animation-delay:60ms]">
-                <div className="flex aspect-[4/3] items-center justify-center border border-line bg-paper">
+                <div
+                  className="relative flex aspect-[4/3] cursor-zoom-in items-center justify-center border border-line bg-paper"
+                  onClick={() => setLightboxId("scheme")}
+                >
                   <img src={markingScheme.url} alt="Marking scheme" className="h-full w-full object-contain" />
                 </div>
               </div>
 
               <div className="animate-pad-in border-t border-line bg-paper px-6 pb-6 pt-5 [animation-delay:120ms]">
-                <h3 className="mb-1 font-display text-[17px] font-semibold">How many marks did you get?</h3>
+                <h3 className="mb-1 font-display text-[17px] font-semibold">Record score</h3>
                 <p className="mb-3.5 text-sm text-graphite">
-                  Out of {q.marks}. Be honest — this is what decides tomorrow's drill.
+                  Marks awarded out of {q.marks}.
                 </p>
                 <div className="grid max-w-[520px] grid-cols-[repeat(auto-fill,minmax(52px,1fr))] gap-2">
                   {pad.map((n) => {
@@ -460,6 +523,16 @@ export function PracticeSession() {
           ))}
         </div>
       </main>
+
+      {lightboxId && (
+        <ImageLightbox
+          images={lightboxImages}
+          activeId={lightboxId}
+          subtitle={`${q.code} P${q.paper ?? 1}V${q.variant} · ${q.session} ${q.year} · Q${q.question_number}`}
+          onSelectId={(id) => setLightboxId(id as "question" | "scheme")}
+          onClose={() => setLightboxId(null)}
+        />
+      )}
     </div>
   );
 }

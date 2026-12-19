@@ -420,6 +420,13 @@ async function updateQuestionHandler(req, res) {
             });
         }
         const updateData = { ...result.data };
+        const effectiveType = result.data.questionType ?? existing.questionType ?? "structured";
+        const effectiveCorrectOption = result.data.correctOption ?? existing.correctOption;
+        if (effectiveType === "mcq" && !effectiveCorrectOption) {
+            return res.status(400).json({
+                message: "correctOption (A, B, C, or D) is required for MCQ questions",
+            });
+        }
         const oldPublicIdsToDelete = [];
         if (contentFile) {
             const newContent = await (0, cloudinaryUpload_js_1.uploadBufferToCloudinary)(contentFile.buffer);
@@ -435,7 +442,7 @@ async function updateQuestionHandler(req, res) {
             }
             updateData.marking_scheme = newMarkingScheme;
         }
-        const question = await Questions_models_js_1.Question.findByIdAndUpdate(id, updateData, { returnDocument: "after" });
+        const question = await Questions_models_js_1.Question.findByIdAndUpdate(id, { $set: updateData }, { returnDocument: "after" });
         // Only delete old assets AFTER the database update succeeds
         if (oldPublicIdsToDelete.length > 0) {
             await Promise.allSettled(oldPublicIdsToDelete.map((pid) => (0, cloudinaryUpload_js_1.deleteFromCloudinary)(pid)));

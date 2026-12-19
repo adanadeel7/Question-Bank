@@ -74,7 +74,7 @@ export function Progress() {
           </div>
         </div>
 
-        {loading && <p className="text-graphite">Loading your stats…</p>}
+        {loading && <p className="text-graphite">Loading metrics…</p>}
         {error && <p className="text-ember">{error}</p>}
 
         {!loading && !error && rows && (
@@ -117,7 +117,7 @@ function ProgressContent({
   return (
     <>
       <p className="mb-[30px] text-[15px] text-graphite">
-        You've attempted {doneQ} of the {totalQ} {componentTitle} questions in the bank.
+        {doneQ}/{totalQ} {componentTitle} questions attempted.
       </p>
 
       <div className="grid grid-cols-[minmax(0,1.5fr)_minmax(320px,0.9fr)] items-start gap-[46px] max-[1120px]:grid-cols-1">
@@ -134,14 +134,13 @@ function ProgressContent({
                     className="cursor-pointer rounded-md border-none px-2.5 py-1.5 font-body text-[13px] font-medium hover:bg-tint"
                     style={{ background: sort === s ? "var(--color-tint)" : "transparent", color: sort === s ? "var(--color-cobalt)" : "var(--color-graphite)" }}
                   >
-                    {s === "weakest" ? "Weakest first" : "Strongest first"}
+                    {s === "weakest" ? "Ascending" : "Descending"}
                   </button>
                 ))}
               </div>
             </div>
             <p className="mb-3.5 text-sm text-graphite">
-              Mastery is marks earned as a share of marks possible on what you've attempted. The count is questions
-              attempted of what exists in the bank.
+              Mastery equals marks earned divided by marks possible across attempted questions.
             </p>
             <div className="border-t border-line">
               {sorted.map((m) => (
@@ -173,17 +172,16 @@ function ProgressContent({
           </div>
 
           <div className="rounded-xl border border-line bg-surface p-[22px] shadow-sh2">
-            <h2 className="mb-1.5 font-display text-lg font-semibold">Three topics need work</h2>
+            <h2 className="mb-1.5 font-display text-lg font-semibold">Lowest-mastery topics</h2>
             <p className="mb-4 text-sm leading-[1.55] text-graphite">
-              Together they hold {weakest.reduce((a, t) => a + (t.total - t.attempted), 0)} questions you haven't
-              seen. That is where the quickest marks are.
+              {weakest.reduce((a, t) => a + Math.max(0, t.total - t.attempted), 0)} unattempted questions remaining across these topics.
             </p>
             <div className="mb-[18px] flex flex-col gap-2.5">
               {weakest.map((w) => (
                 <div key={w.value} className="flex items-baseline justify-between gap-3">
                   <span className="text-sm font-medium">{w.name}</span>
                   <span className="font-display text-[13px] font-semibold text-graphite [font-variant-numeric:tabular-nums]">
-                    {w.mastery}%, {w.attempted} of {w.total}
+                    {w.mastery}% · {w.attempted}/{w.total}
                   </span>
                 </div>
               ))}
@@ -194,7 +192,7 @@ function ProgressContent({
               onClick={() => onStartDrill(weakest.map((t) => t.value))}
               className="w-full cursor-pointer rounded-lg border-none bg-cobalt py-[15px] font-body text-base font-semibold text-cobalt-ink transition-colors hover:bg-cobalt-press active:translate-y-px focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-cobalt disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {startingDrill ? "Building drill…" : "Drill these three topics"}
+              {startingDrill ? "Preparing session…" : "Start targeted session"}
             </button>
           </div>
         </aside>

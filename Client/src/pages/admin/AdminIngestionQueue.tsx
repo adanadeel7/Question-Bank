@@ -1,15 +1,19 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   deleteQuestionRequest,
   getAdminQuestionsRequest,
   reviewQuestionRequest,
   type ApiQuestion,
 } from "../../lib/api";
-import { topicLabel } from "../../lib/topics";
+import { SYLLABUS_SUBJECTS, topicLabel } from "../../lib/topics";
+import { AdminHeader } from "../../components/admin/AdminHeader";
 
 export function AdminIngestionQueue() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [subjectFilter, setSubjectFilter] = useState<string>(searchParams.get("code") ?? "all");
+
   const [queue, setQueue] = useState<ApiQuestion[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -23,10 +27,17 @@ export function AdminIngestionQueue() {
 
   useEffect(() => {
     let cancelled = false;
-    getAdminQuestionsRequest({ state: "unreviewed", limit: 1000 })
+    setLoading(true);
+    setError("");
+    getAdminQuestionsRequest({
+      state: "unreviewed",
+      code: subjectFilter === "all" ? undefined : Number(subjectFilter),
+      limit: 1000,
+    })
       .then((res) => {
         if (!cancelled) {
           setQueue(res.questions.filter((q) => q.state !== "reviewed"));
+          setI(0);
         }
       })
       .catch((err) => {
@@ -38,7 +49,15 @@ export function AdminIngestionQueue() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [subjectFilter]);
+
+  function handleSubjectChange(next: string) {
+    setSubjectFilter(next);
+    const nextParams = new URLSearchParams(searchParams);
+    if (next === "all") nextParams.delete("code");
+    else nextParams.set("code", next);
+    setSearchParams(nextParams, { replace: true });
+  }
 
   const q = queue.length > 0 ? queue[i % queue.length] : null;
   const totalSession = queue.length + approved;
@@ -69,7 +88,7 @@ export function AdminIngestionQueue() {
     }
 
     if (kind === "delete") {
-      const label = `${q.code} P${q.variant} · ${q.session} ${q.year} · Q${q.question_number}`;
+      const label = `${q.code} P${q.paper ?? 1}V${q.variant} · ${q.session} ${q.year} · Q${q.question_number}`;
       if (!window.confirm(`Delete ${label} permanently?`)) return;
       setBusy(true);
       try {
@@ -134,24 +153,33 @@ export function AdminIngestionQueue() {
 
   return (
     <div className="min-h-screen bg-admin-paper font-body text-[14px] text-admin-ink">
-      <header className="flex flex-wrap items-center gap-x-[22px] gap-y-2.5 bg-admin-ink px-5 py-2.5 text-[#E8EBEF]">
-        <span className="font-display text-sm font-semibold">Questionbank admin</span>
-        <nav className="flex gap-4">
-          <Link to="/admin" className="text-[13px] font-medium text-[#9AA4B0] hover:text-white hover:no-underline">Overview</Link>
-          <span className="text-[13px] font-semibold text-white">Ingestion review</span>
-          <Link to="/admin/questions/new" className="text-[13px] font-medium text-[#9AA4B0] hover:text-white hover:no-underline">Add question</Link>
-          <Link to="/admin/questions/all" className="text-[13px] font-medium text-[#9AA4B0] hover:text-white hover:no-underline">All questions</Link>
-        </nav>
-        <div className="ml-auto flex items-center gap-3.5">
-          <span className="text-[13px] text-[#9AA4B0] [font-variant-numeric:tabular-nums]">
-            {approved} approved ({rate}/min)
-          </span>
-          <div className="flex items-baseline gap-1.5 [font-variant-numeric:tabular-nums]">
-            <span className="font-display text-lg font-semibold">{queue.length}</span>
-            <span className="text-[13px] text-[#9AA4B0]">remaining</span>
+      <AdminHeader
+        active="queue"
+        rightSlot={
+          <div className="flex items-center gap-3.5">
+            <select
+              value={subjectFilter}
+              onChange={(e) => handleSubjectChange(e.target.value)}
+              aria-label="Filter queue by subject"
+              className="cursor-pointer border border-[#3A4354] bg-[#222834] px-2 py-1 text-xs font-medium text-[#E8EBEF]"
+            >
+              <option value="all">All subjects</option>
+              {SYLLABUS_SUBJECTS.map((s) => (
+                <option key={s.code} value={String(s.code)}>
+                  {s.name} ({s.code})
+                </option>
+              ))}
+            </select>
+            <span className="text-[13px] text-[#9AA4B0] [font-variant-numeric:tabular-nums] max-[720px]:hidden">
+              {approved} approved ({rate}/min)
+            </span>
+            <div className="flex items-baseline gap-1.5 [font-variant-numeric:tabular-nums]">
+              <span className="font-display text-lg font-semibold">{queue.length}</span>
+              <span className="text-[13px] text-[#9AA4B0]">remaining</span>
+            </div>
           </div>
-        </div>
-      </header>
+        }
+      />
       <div className="h-[3px] bg-[#2A3140]">
         <div className="h-full bg-cobalt transition-[width] duration-200" style={{ width: `${progressPct}%` }} />
       </div>
@@ -163,9 +191,20 @@ export function AdminIngestionQueue() {
         <main className="mx-auto max-w-[720px] px-5 py-16 text-center">
           <h1 className="font-display text-2xl font-semibold">Review queue is clear</h1>
           <p className="mt-2 text-admin-graphite">
-            Every uploaded question has been reviewed and published to students.
+            {subjectFilter === "all"
+              ? "Every uploaded question has been reviewed and published to students."
+              : "No unreviewed questions left for this subject."}
           </p>
           <div className="mt-6 flex justify-center gap-3">
+            {subjectFilter !== "all" && (
+              <button
+                type="button"
+                onClick={() => handleSubjectChange("all")}
+                className="cursor-pointer border border-admin-line bg-surface px-5 py-2.5 text-sm font-medium text-admin-ink"
+              >
+                Show all subjects
+              </button>
+            )}
             <Link to="/admin/questions/new" className="bg-cobalt px-5 py-2.5 text-sm font-semibold text-cobalt-ink hover:bg-cobalt-press hover:no-underline">
               Add a question
             </Link>
@@ -185,7 +224,7 @@ export function AdminIngestionQueue() {
                   Item {(i % queue.length) + 1} of {queue.length}
                 </span>
                 <span className="text-[13px] text-admin-graphite [font-variant-numeric:tabular-nums]">
-                  {q.code} Paper {q.variant} · {q.session} {q.year} · Q{q.question_number}
+                  {q.subject} {q.code} · P{q.paper ?? 1}V{q.variant} · {q.session} {q.year} · Q{q.question_number}
                 </span>
                 <span className="ml-auto text-[13px] text-ember">State: {q.state}</span>
               </div>
@@ -219,7 +258,7 @@ export function AdminIngestionQueue() {
               <div className="border-t border-admin-line">
                 {[
                   { label: "Subject", value: `${q.subject} ${q.code}` },
-                  { label: "Variant", value: `Paper ${q.variant}` },
+                  { label: "Component", value: `Paper ${q.paper ?? 1} · Variant ${q.variant}` },
                   { label: "Session", value: q.session },
                   { label: "Year", value: String(q.year) },
                   { label: "Question", value: `Q${q.question_number}` },

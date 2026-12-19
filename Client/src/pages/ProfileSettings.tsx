@@ -87,12 +87,12 @@ export function ProfileSettings() {
       <main className="max-w-[1180px] px-10 pb-[70px] pt-[34px] max-[760px]:px-4 max-[760px]:pb-24 max-[760px]:pt-5">
         <div className="mb-2 flex flex-wrap items-baseline gap-x-[22px] gap-y-3">
           <h1 className="font-display text-[28px] font-semibold">Settings</h1>
-          <span className="text-sm text-graphite">Changes save as you make them.</span>
+          <span className="text-sm text-graphite">Changes save automatically.</span>
           <span className="ml-auto text-sm font-medium text-ember transition-opacity duration-[400ms]" style={{ opacity: saved ? 1 : 0 }}>
             Saved
           </span>
         </div>
-        <p className="mb-7 text-[15px] text-graphite">Signed in as {user?.email}.</p>
+        <p className="mb-7 text-[15px] text-graphite">Account: {user?.email}</p>
         {saveError && <p className="mb-4 text-sm text-ember">{saveError}</p>}
 
         <div className="grid grid-cols-[190px_minmax(0,1fr)] items-start gap-11 max-[1000px]:grid-cols-1">
@@ -106,9 +106,11 @@ export function ProfileSettings() {
 
           <div className="flex min-w-0 flex-col gap-10">
             <section id="exam-session">
-              <h2 className="mb-1 font-display text-[19px] font-semibold">Exam session</h2>
+              <h2 className="mb-1 font-display text-[19px] font-semibold">Exam series</h2>
               <p className="mb-3.5 text-sm text-graphite">
-                Sets your pace. {session === "Not sure yet" ? "Practice is spread evenly until you set one." : `Weak-topic drills get heavier as ${session} gets closer.`}
+                {session === "Not sure yet" || session === "Not set"
+                  ? "Balanced topic weighting active."
+                  : `Target exam series: ${session}.`}
               </p>
               <div className="flex flex-wrap gap-2">
                 {SESSIONS.map((name) => {
@@ -189,9 +191,9 @@ export function ProfileSettings() {
               )}
 
               <div className="rounded-[10px] border border-line px-5 py-4.5">
-                <h3 className="mb-1 font-display text-base font-semibold">Delete this account</h3>
+                <h3 className="mb-1 font-display text-base font-semibold">Delete account</h3>
                 <p className="mb-3.5 text-sm leading-[1.55] text-graphite">
-                  Removes your account, your attempts, and your mastery record immediately. This cannot be undone.
+                  Permanently removes account credentials, attempt history, and mastery records. This action cannot be reversed.
                 </p>
 
                 {deleteState === "idle" && (
@@ -209,7 +211,7 @@ export function ProfileSettings() {
                       type="password"
                       value={deleteConfirmInput}
                       onChange={(e) => setDeleteConfirmInput(e.target.value)}
-                      placeholder="Current password (or your email for Google accounts)"
+                      placeholder="Current password (or email for Google accounts)"
                       autoComplete="current-password"
                       className="max-w-[380px] rounded-lg border border-line bg-surface px-3.5 py-2.5 font-body text-sm text-ink focus:border-ember focus:outline-none"
                     />
@@ -220,7 +222,7 @@ export function ProfileSettings() {
                         onClick={handleDeleteAccount}
                         className="cursor-pointer rounded-lg border-none bg-ember px-[18px] py-3 font-body text-[15px] font-semibold text-cobalt-ink disabled:opacity-50"
                       >
-                        {deleteState === "deleting" ? "Deleting…" : "Yes, delete everything"}
+                        {deleteState === "deleting" ? "Deleting…" : "Confirm deletion"}
                       </button>
                       <button
                         type="button"
@@ -232,9 +234,9 @@ export function ProfileSettings() {
                         }}
                         className="cursor-pointer rounded-lg border border-line bg-transparent px-[18px] py-3 font-body text-[15px] font-medium text-ink hover:border-graphite"
                       >
-                        Keep my account
+                        Cancel
                       </button>
-                      <span className="text-sm text-graphite">This is immediate. There is no grace period.</span>
+                      <span className="text-sm text-graphite">Immediate and permanent.</span>
                     </div>
                   </div>
                 )}

@@ -1,5 +1,5 @@
 import { Request, Response } from "express";
-import { History } from "../models/History.models.js";
+import { Attempt } from "../models/Attempt.models.js";
 
 const MAX_HISTORY_LIMIT = 100;
 const DEFAULT_HISTORY_LIMIT = 50;
@@ -15,7 +15,8 @@ async function historyHandler(req: Request, res: Response) {
     const page = Number.isInteger(rawPage) && rawPage >= 1 ? rawPage : 1;
     const skip = (page - 1) * limit;
 
-    const findUser = await History.find({ user: req.user!.id })
+    // Serve directly from Attempt (single source of truth; no duplicate History writes)
+    const entries = await Attempt.find({ user: req.user!.id })
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limit)
@@ -24,7 +25,7 @@ async function historyHandler(req: Request, res: Response) {
 
     return res.status(200).json({
       message: "History found",
-      history: findUser,
+      history: entries,
       page,
       limit,
     });

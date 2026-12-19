@@ -5,6 +5,7 @@ import rateLimit from "express-rate-limit";
 import multer from "multer";
 import authRouter from "./routes/auth.routes.js";
 import questionRouter from "./routes/createQuestionAdmin.routes.js";
+import adminRouter from "./routes/admin.routes.js";
 import userquestionRouter from "./routes/createQuestionUser.js";
 import attemptRouter from "./routes/attempts.routes.js";
 import meRouter from "./routes/me.routes.js";
@@ -60,6 +61,7 @@ app.get("/health", (_req, res) => {
 
 app.use("/auth", authLimiter, authRouter);
 app.use("/admin/questions", questionRouter);
+app.use("/admin", adminRouter);
 app.use("/questions", userquestionRouter);
 app.use("/attempts", attemptRouter);
 app.use("/me", meRouter);

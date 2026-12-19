@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
 import { createQuestionRequest } from "../../lib/api";
 import { SYLLABUS_SUBJECTS, getPaper, getSubject, topicLabel } from "../../lib/syllabus";
 import { ImageField } from "../../components/admin/ImageCropField";
+import { AdminHeader } from "../../components/admin/AdminHeader";
 
 const SESSIONS = ["May/June", "Oct/Nov", "Feb/Mar"];
 const VARIANTS = ["1", "2", "3"];
@@ -100,15 +100,7 @@ export function AdminAddQuestion() {
 
   return (
     <div className="min-h-screen bg-admin-paper font-body text-[14px] text-admin-ink">
-      <header className="flex flex-wrap items-center gap-5 bg-admin-ink px-5 py-2.5 text-[#E8EBEF]">
-        <span className="font-display text-sm font-semibold">Questionbank admin</span>
-        <nav className="flex gap-4">
-          <Link to="/admin" className="text-[13px] font-medium text-[#9AA4B0] hover:text-white hover:no-underline">Overview</Link>
-          <Link to="/admin/queue" className="text-[13px] font-medium text-[#9AA4B0] hover:text-white hover:no-underline">Ingestion review</Link>
-          <span className="text-[13px] font-semibold text-white">Add question</span>
-          <Link to="/admin/questions/all" className="text-[13px] font-medium text-[#9AA4B0] hover:text-white hover:no-underline">All questions</Link>
-        </nav>
-      </header>
+      <AdminHeader active="new" />
 
       <main className="mx-auto max-w-[760px] px-5 py-8">
         <h1 className="mb-1 font-display text-2xl font-semibold">Add a question</h1>

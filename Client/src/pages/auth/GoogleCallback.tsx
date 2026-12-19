@@ -15,7 +15,10 @@ export function GoogleCallback() {
 
     const code = params.get("code");
     const nextRaw = params.get("next") || "/dashboard";
-    const safeNext = nextRaw.startsWith("/") && !nextRaw.startsWith("//") ? nextRaw : "/dashboard";
+    const safeNext =
+      nextRaw.startsWith("/") && !nextRaw.startsWith("//") && !nextRaw.startsWith("/\\")
+        ? nextRaw
+        : "/dashboard";
 
     if (!code) {
       setError("Missing Google sign-in code. Please try logging in again.");

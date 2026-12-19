@@ -4,10 +4,10 @@ import { AuthLayout } from "../../components/AuthLayout";
 import { AuthForm } from "../../components/AuthForm";
 import { useAuth } from "../../context/AuthContext";
 
-const NEXT_STEPS = [
-  { n: "01", title: "Verify your email", body: "We just sent you a link. Click it to activate your account." },
-  { n: "02", title: "Tell us your subjects and session", body: "Two quick steps, then you know what your first drill looks like." },
-  { n: "03", title: "Attempt your first question", body: "Eight questions, on paper, marked by you against the official scheme." },
+const SETUP_STEPS = [
+  { n: "01", title: "Email verification", body: "Confirm ownership of your email address via the verification link." },
+  { n: "02", title: "Syllabus configuration", body: "Select target Cambridge A-Level subjects and exam series." },
+  { n: "03", title: "Topic practice", body: "Filter past-paper questions by syllabus topic and score against official marking schemes." },
 ];
 
 export function Signup() {
@@ -19,67 +19,62 @@ export function Signup() {
     setSubmittedEmail(email);
   }
 
+  const asideSteps = (
+    <div className="rounded-xl border border-line bg-surface p-5">
+      <div className="flex flex-col gap-5">
+        {SETUP_STEPS.map((n) => (
+          <div key={n.n} className="grid grid-cols-[28px_minmax(0,1fr)] items-start gap-3">
+            <span className="pt-0.5 font-display text-xs font-semibold text-cobalt [font-variant-numeric:tabular-nums]">
+              {n.n}
+            </span>
+            <div>
+              <div className="text-sm font-semibold text-ink">{n.title}</div>
+              <p className="mt-0.5 text-xs leading-[1.55] text-graphite">{n.body}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+
   if (submittedEmail) {
     return (
       <AuthLayout
-        heading="Check your email."
-        subheading={`We sent a verification link to ${submittedEmail}. Click it, then come back and sign in.`}
-        footNote="By creating an account you agree to our terms. We do not sell your data and there is a delete-account button in settings that actually deletes it."
-        asideHeading="What happens next"
-        asideBlurb="Three short steps, then you are attempting questions."
-        asideContent={
-          <div className="flex flex-col gap-[18px]">
-            {NEXT_STEPS.map((n) => (
-              <div key={n.n} className="grid grid-cols-[26px_minmax(0,1fr)] items-start gap-3">
-                <span className="pt-0.5 font-display text-sm font-semibold text-graphite [font-variant-numeric:tabular-nums]">
-                  {n.n}
-                </span>
-                <div>
-                  <div className="text-[15px] font-semibold">{n.title}</div>
-                  <p className="mt-[3px] text-sm leading-[1.55] text-graphite">{n.body}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        }
+        heading="Verify email address"
+        subheading={`A verification link has been sent to ${submittedEmail}.`}
+        footNote="Account data can be permanently deleted at any time from Settings."
+        asideHeading="Account setup"
+        asideBlurb="Complete verification to activate account access."
+        asideContent={asideSteps}
       >
-        <Link
-          to="/login"
-          state={{ afterVerify: true }}
-          className="inline-block rounded-lg bg-cobalt px-7 py-4 font-body text-[17px] font-semibold text-cobalt-ink transition-colors hover:bg-cobalt-press"
-        >
-          I have verified, take me to sign in
-        </Link>
+        <div className="rounded-xl border border-line bg-paper p-5">
+          <p className="mb-4 text-sm leading-relaxed text-graphite">
+            Open the verification link sent to <strong className="text-ink">{submittedEmail}</strong>, then proceed to sign in.
+          </p>
+          <Link
+            to="/login"
+            state={{ afterVerify: true }}
+            className="inline-block w-full rounded-lg bg-cobalt px-6 py-3.5 text-center font-body text-[15px] font-semibold text-cobalt-ink transition-colors hover:bg-cobalt-press hover:no-underline"
+          >
+            Continue to sign in
+          </Link>
+        </div>
       </AuthLayout>
     );
   }
 
   return (
     <AuthLayout
-      heading="Make an account and start with your weakest topic."
-      subheading="Free, and it stays free. Two questions and you will know where you stand."
-      footNote="By creating an account you agree to our terms. We do not sell your data and there is a delete-account button in settings that actually deletes it."
-      asideHeading="What happens next"
-      asideBlurb="Three short steps, then you are attempting questions."
-      asideContent={
-        <div className="flex flex-col gap-[18px]">
-          {NEXT_STEPS.map((n) => (
-            <div key={n.n} className="grid grid-cols-[26px_minmax(0,1fr)] items-start gap-3">
-              <span className="pt-0.5 font-display text-sm font-semibold text-graphite [font-variant-numeric:tabular-nums]">
-                {n.n}
-              </span>
-              <div>
-                <div className="text-[15px] font-semibold">{n.title}</div>
-                <p className="mt-[3px] text-sm leading-[1.55] text-graphite">{n.body}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-      }
+      heading="Create account"
+      subheading="Free access to Cambridge A-Level past papers, official marking schemes, and mastery tracking."
+      footNote="Account data is used strictly for authentication and attempt tracking. Permanent deletion is available in Settings."
+      asideHeading="Account setup"
+      asideBlurb="Standard registration workflow."
+      asideContent={asideSteps}
     >
       <AuthForm mode="signup" onSubmit={handleSubmit} />
-      <p className="mt-[18px] text-[15px] text-graphite">
-        Already have an account?{" "}
+      <p className="mt-5 text-sm text-graphite">
+        Already registered?{" "}
         <Link to="/login" className="font-semibold text-cobalt hover:underline">
           Sign in
         </Link>

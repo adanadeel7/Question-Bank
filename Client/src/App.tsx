@@ -20,6 +20,7 @@ import { AdminDashboard } from "./pages/admin/AdminDashboard";
 import { AdminAddQuestion } from "./pages/admin/AdminAddQuestion";
 import { AdminBrowseQuestions } from "./pages/admin/AdminBrowseQuestions";
 import { AdminEditQuestion } from "./pages/admin/AdminEditQuestion";
+import { AdminUsers } from "./pages/admin/AdminUsers";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 
 function App() {
@@ -141,6 +142,14 @@ function App() {
         element={
           <ProtectedRoute requireAdmin>
             <AdminEditQuestion />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/users"
+        element={
+          <ProtectedRoute requireAdmin>
+            <AdminUsers />
           </ProtectedRoute>
         }
       />

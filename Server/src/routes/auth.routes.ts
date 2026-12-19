@@ -71,8 +71,8 @@ authRouter.post("/logout", requireTrustedOrigin, logoutHandler);
 authRouter.post("/forgot-password", createStrictAuthLimiter(3, false), forgotPasswordhandler);
 authRouter.post("/reset-password", createStrictAuthLimiter(5, false), resetPasswordHandler);
 authRouter.get("/me", protect, meHandler);
-authRouter.get("/google", googleAuthStartHandler);
-authRouter.get("/google/callback", googleAuthCallback);
+authRouter.get("/google", createStrictAuthLimiter(20, false), googleAuthStartHandler);
+authRouter.get("/google/callback", createStrictAuthLimiter(20, false), googleAuthCallback);
 authRouter.post("/google/exchange", createStrictAuthLimiter(10, false), googleExchangeHandler);
 
 export default authRouter;

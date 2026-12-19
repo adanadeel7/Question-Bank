@@ -412,3 +412,126 @@ export function getHistoryRequest() {
     method: "GET",
   });
 }
+
+export interface AdminOverviewPaper {
+  paper: number;
+  name: string;
+  shortName: string;
+  total: number;
+  reviewed: number;
+  unreviewed: number;
+}
+
+export interface AdminOverviewSubject {
+  code: number;
+  name: string;
+  total: number;
+  reviewed: number;
+  unreviewed: number;
+  studentCount: number;
+  papers: AdminOverviewPaper[];
+}
+
+export interface AdminOverviewResponse {
+  questions: {
+    total: number;
+    reviewed: number;
+    unreviewed: number;
+  };
+  subjects: AdminOverviewSubject[];
+  users: {
+    total: number;
+    verified: number;
+    unverified: number;
+    admins: number;
+    students: number;
+    onboarded: number;
+    googleAuth: number;
+    newLast7Days: number;
+    newLast30Days: number;
+    activeLast7Days: number;
+  };
+  activity: {
+    totalAttempts: number;
+    attemptsLast7Days: number;
+    avgAccuracyPct: number;
+    dailyAttempts?: {
+      date: string;
+      count: number;
+      uniqueUsers: number;
+      avgAccuracyPct: number;
+    }[];
+    attemptsBySubject?: {
+      code: number;
+      name: string;
+      count: number;
+      avgAccuracyPct: number;
+    }[];
+  };
+}
+
+export function getAdminOverviewRequest() {
+  return request<AdminOverviewResponse>("/admin/overview", { method: "GET" });
+}
+
+export interface AdminUserItem {
+  _id: string;
+  name: string;
+  email: string;
+  role: "student" | "admin";
+  isEmailVerified: boolean;
+  authProvider: "google" | "email";
+  examSession: string;
+  subjects: string[];
+  onboardingCompleted: boolean;
+  createdAt: string | null;
+  attemptCount: number;
+  accuracyPct: number | null;
+  lastActiveAt: string | null;
+}
+
+export interface AdminUsersResponse {
+  users: AdminUserItem[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+export function getAdminUsersRequest(params: {
+  search?: string;
+  role?: "student" | "admin";
+  verified?: "true" | "false";
+  page?: number;
+  limit?: number;
+} = {}) {
+  const qs = new URLSearchParams();
+  if (params.search) qs.set("search", params.search);
+  if (params.role) qs.set("role", params.role);
+  if (params.verified) qs.set("verified", params.verified);
+  if (params.page) qs.set("page", String(params.page));
+  if (params.limit) qs.set("limit", String(params.limit));
+  const query = qs.toString();
+  return request<AdminUsersResponse>(`/admin/users${query ? `?${query}` : ""}`, {
+    method: "GET",
+  });
+}
+
+export function updateAdminUserRoleRequest(id: string, role: "student" | "admin") {
+  return request<{ message: string }>(`/admin/users/${id}/role`, {
+    method: "PATCH",
+    body: JSON.stringify({ role }),
+  });
+}
+
+export function verifyAdminUserRequest(id: string) {
+  return request<{ message: string }>(`/admin/users/${id}/verify`, {
+    method: "PATCH",
+  });
+}
+
+export function deleteAdminUserRequest(id: string) {
+  return request<{ message: string }>(`/admin/users/${id}`, {
+    method: "DELETE",
+  });
+}

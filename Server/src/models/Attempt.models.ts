@@ -32,5 +32,7 @@ timeTaken : {
 },{timestamps : true})
 
 AttemptSchema.index({ user: 1, question: 1 });
+AttemptSchema.index({ user: 1, createdAt: -1 });
+AttemptSchema.index({ createdAt: -1 });
 
 export const Attempt = mongoose.model<attemptInterface>("Attempt", AttemptSchema)

@@ -112,5 +112,9 @@ const questionModel = new mongoose.Schema<questionInterface>(
 questionModel.index({ state: 1, code: 1, paper: 1, topic: 1, year: -1 });
 questionModel.index({ state: 1, topic: 1, year: -1 });
 questionModel.index({ state: 1, createdAt: -1 });
+questionModel.index(
+  { code: 1, paper: 1, year: 1, session: 1, variant: 1, question_number: 1 },
+  { unique: true },
+);
 
 export const Question = mongoose.model<questionInterface>("Question", questionModel);

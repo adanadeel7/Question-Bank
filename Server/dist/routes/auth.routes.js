@@ -56,7 +56,7 @@ authRouter.post("/logout", requireTrustedOrigin, auth_controllers_js_1.logoutHan
 authRouter.post("/forgot-password", createStrictAuthLimiter(3, false), auth_controllers_js_1.forgotPasswordhandler);
 authRouter.post("/reset-password", createStrictAuthLimiter(5, false), auth_controllers_js_1.resetPasswordHandler);
 authRouter.get("/me", auth_middleware_js_1.protect, auth_controllers_js_1.meHandler);
-authRouter.get("/google", auth_controllers_js_1.googleAuthStartHandler);
-authRouter.get("/google/callback", auth_controllers_js_1.googleAuthCallback);
+authRouter.get("/google", createStrictAuthLimiter(20, false), auth_controllers_js_1.googleAuthStartHandler);
+authRouter.get("/google/callback", createStrictAuthLimiter(20, false), auth_controllers_js_1.googleAuthCallback);
 authRouter.post("/google/exchange", createStrictAuthLimiter(10, false), auth_controllers_js_1.googleExchangeHandler);
 exports.default = authRouter;

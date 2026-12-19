@@ -15,11 +15,11 @@ export function ResetPassword() {
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     if (!token) {
-      setError("Reset token is missing from the link.");
+      setError("Reset token missing.");
       return;
     }
     if (password.length < 8) {
-      setError("Password must be at least 8 characters.");
+      setError("Minimum password length is 8 characters.");
       return;
     }
     if (password !== confirm) {
@@ -33,7 +33,7 @@ export function ResetPassword() {
       await resetPasswordRequest({ token, password });
       setDone(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not reset password");
+      setError(err instanceof Error ? err.message : "Password reset failed");
     } finally {
       setSubmitting(false);
     }
@@ -41,51 +41,59 @@ export function ResetPassword() {
 
   return (
     <AuthLayout
-      heading="Reset your password"
-      subheading="Choose a new password for your account."
+      heading="Reset password"
+      subheading="Set a new password for this account."
       footNote="Reset links expire after 15 minutes."
-      asideHeading="Security note"
-      asideBlurb="Resetting your password signs you out of all active sessions on other devices."
+      asideHeading="Session invalidation"
+      asideBlurb="Updating the password revokes all active sessions across devices."
     >
       {done ? (
-        <div className="max-w-[420px]">
-          <p className="mb-4 text-base text-ink">Your password has been updated. You can now sign in.</p>
+        <div className="w-full">
+          <p className="mb-4 text-sm text-ink">Password updated. Sign in with the new credentials.</p>
           <Link
             to="/login"
-            className="inline-block rounded-lg bg-cobalt px-6 py-3.5 text-base font-semibold text-cobalt-ink hover:bg-cobalt-press hover:no-underline"
+            className="inline-block rounded-lg bg-cobalt px-6 py-3.5 text-[15px] font-semibold text-cobalt-ink hover:bg-cobalt-press hover:no-underline"
           >
-            Go to login
+            Sign in
           </Link>
         </div>
       ) : (
-        <form onSubmit={handleSubmit} className="max-w-[420px]">
-          <label className="mb-4 block">
-            <span className="mb-1.5 block text-[13px] font-semibold text-graphite">New password</span>
+        <form onSubmit={handleSubmit} className="w-full space-y-4">
+          <label className="block">
+            <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-graphite">
+              New password
+            </span>
             <input
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="At least 8 characters"
+              placeholder="Minimum 8 characters"
               autoComplete="new-password"
-              className="w-full rounded-lg border border-line bg-surface px-[14px] py-[13px] font-body text-base text-ink focus:border-cobalt focus:outline focus:outline-2 focus:outline-offset-1 focus:outline-cobalt"
+              className="w-full rounded-lg border border-line bg-paper px-3.5 py-2.5 font-body text-[15px] text-ink focus:border-cobalt focus:bg-surface focus:outline-none"
             />
           </label>
-          <label className="mb-4 block">
-            <span className="mb-1.5 block text-[13px] font-semibold text-graphite">Confirm password</span>
+          <label className="block">
+            <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-graphite">
+              Confirm password
+            </span>
             <input
               type="password"
               value={confirm}
               onChange={(e) => setConfirm(e.target.value)}
-              placeholder="Repeat your new password"
+              placeholder="Re-enter password"
               autoComplete="new-password"
-              className="w-full rounded-lg border border-line bg-surface px-[14px] py-[13px] font-body text-base text-ink focus:border-cobalt focus:outline focus:outline-2 focus:outline-offset-1 focus:outline-cobalt"
+              className="w-full rounded-lg border border-line bg-paper px-3.5 py-2.5 font-body text-[15px] text-ink focus:border-cobalt focus:bg-surface focus:outline-none"
             />
           </label>
-          {error && <p className="mb-3 text-sm text-ember">{error}</p>}
+          {error && (
+            <p className="rounded-lg border border-ember/40 bg-[rgba(184,87,8,.07)] px-3.5 py-2.5 text-sm text-ember">
+              {error}
+            </p>
+          )}
           <button
             type="submit"
             disabled={submitting || !password || !confirm}
-            className="w-full cursor-pointer rounded-lg border-none bg-cobalt px-5 py-4 font-body text-[17px] font-semibold text-cobalt-ink transition-colors hover:bg-cobalt-press disabled:cursor-not-allowed disabled:opacity-50"
+            className="w-full cursor-pointer rounded-lg border-none bg-cobalt px-5 py-3.5 font-body text-[15px] font-semibold text-cobalt-ink transition-colors hover:bg-cobalt-press disabled:cursor-not-allowed disabled:opacity-50"
           >
             {submitting ? "Updating…" : "Update password"}
           </button>

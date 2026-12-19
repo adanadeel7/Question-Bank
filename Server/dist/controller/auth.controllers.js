@@ -49,6 +49,13 @@ function getAppURL() {
 function hashToken(token) {
     return crypto_1.default.createHash("sha256").update(token).digest("hex");
 }
+function safeEqualString(a, b) {
+    const bufA = Buffer.from(a, "utf8");
+    const bufB = Buffer.from(b, "utf8");
+    if (bufA.length !== bufB.length)
+        return false;
+    return crypto_1.default.timingSafeEqual(bufA, bufB);
+}
 function getRefreshCookieOptions() {
     const isProd = process.env.NODE_ENV === "production" || Boolean(process.env.RENDER);
     const sameSiteEnv = process.env.COOKIE_SAME_SITE;
@@ -312,12 +319,14 @@ async function refreshHandler(req, res) {
             return res.status(401).json({ message: "Refresh token invalidated" });
         }
         const presentedHash = hashToken(token);
-        if (user.refreshTokenHash && user.refreshTokenHash !== presentedHash) {
-            user.tokenVersion = Number(user.tokenVersion) + 1;
-            user.refreshTokenHash = undefined;
-            await user.save();
+        if (!user.refreshTokenHash || !safeEqualString(user.refreshTokenHash, presentedHash)) {
+            if (user.refreshTokenHash) {
+                user.tokenVersion = Number(user.tokenVersion) + 1;
+                user.refreshTokenHash = undefined;
+                await user.save();
+            }
             res.clearCookie("refreshToken", getRefreshCookieOptions());
-            return res.status(401).json({ message: "Refresh token reuse detected. Please log in again." });
+            return res.status(401).json({ message: "Refresh token invalidated. Please log in again." });
         }
         const newAccessToken = (0, token_js_1.createAccessToken)(user.id, Number(user.tokenVersion), user.role);
         const newRefreshToken = (0, token_js_1.createRefreshToken)(user.id, Number(user.tokenVersion), user.role);

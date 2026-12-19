@@ -6,11 +6,14 @@ import { Attempt } from "../models/Attempt.models.js";
 import { History } from "../models/History.models.js";
 import { checkPassword } from "../libs/hash.js";
 import { formatUser, getRefreshCookieOptions } from "./auth.controllers.js";
+import { SYLLABUS_SUBJECTS } from "../config/syllabus.js";
+
+const VALID_SUBJECT_CODES = SYLLABUS_SUBJECTS.map((s) => String(s.code)) as [string, ...string[]];
 
 const updateProfileSchema = z.object({
   name: z.string().trim().min(3).max(100).optional(),
   examSession: z.string().trim().min(1).max(60).optional(),
-  subjects: z.array(z.string().trim().min(1).max(20)).min(1).max(10).optional(),
+  subjects: z.array(z.enum(VALID_SUBJECT_CODES)).min(1).max(10).optional(),
   onboardingCompleted: z.boolean().optional(),
 });
 

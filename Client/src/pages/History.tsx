@@ -75,7 +75,7 @@ export function History() {
     setBand("all");
   }
 
-  const emptyLine = `You have no ${band === "all" ? "" : BANDS.find((b) => b.key === band)!.label.toLowerCase() + " "}attempts in ${topic === "All topics" ? "this view" : topic.toLowerCase()} yet.`;
+  const emptyLine = `No ${band === "all" ? "" : BANDS.find((b) => b.key === band)!.label.toLowerCase() + " "}attempts recorded for ${topic === "All topics" ? "this filter" : topicLabel(topic)}.`;
 
   return (
     <div className="grid min-h-screen grid-cols-[76px_minmax(0,1fr)] bg-paper font-body text-ink max-[760px]:grid-cols-1">
@@ -88,7 +88,7 @@ export function History() {
             <span className="text-[15px] text-graphite [font-variant-numeric:tabular-nums]">{rows.length} of {entries.length} attempts</span>
           )}
         </div>
-        <p className="mb-[22px] text-[15px] text-graphite">Your last 3 days of attempts, newest first.</p>
+        <p className="mb-[22px] text-[15px] text-graphite">Attempts from the past 72 hours, newest first.</p>
 
         {loading && <p className="text-graphite">Loading…</p>}
         {error && <p className="text-ember">{error}</p>}
@@ -136,7 +136,7 @@ export function History() {
                         <span className="text-sm text-graphite [font-variant-numeric:tabular-nums]">{formatWhen(e.createdAt)}</span>
                         <div className="min-w-0">
                           <div className="text-[15px] font-medium [font-variant-numeric:tabular-nums]">
-                            9709 Paper {e.question.variant} · {e.question.session} {e.question.year} · Question {e.question.question_number}
+                            Variant {e.question.variant} · {e.question.session} {e.question.year} · Q{e.question.question_number}
                           </div>
                           <div className="mt-0.5 text-[13px] text-graphite">{topicLabel(e.question.topic)}</div>
                         </div>
@@ -151,17 +151,17 @@ export function History() {
                   })}
                 </div>
                 <p className="mt-3.5 text-sm text-graphite">
-                  Across this view you've earned {rows.reduce((a, r) => a + r.marksScored, 0)} of {rows.reduce((a, r) => a + r.question.marks, 0)} marks.
+                  Total in view: {rows.reduce((a, r) => a + r.marksScored, 0)}/{rows.reduce((a, r) => a + r.question.marks, 0)} marks.
                 </p>
               </>
             ) : entries.length === 0 ? (
               <div className="max-w-[46ch] py-10">
-                <h3 className="mb-2 font-display text-[19px] font-semibold">No attempts in the last 3 days</h3>
-                <p className="text-[15px] leading-[1.6] text-graphite">Practice a topic and it'll show up here.</p>
+                <h3 className="mb-2 font-display text-[19px] font-semibold">No recent attempts</h3>
+                <p className="text-[15px] leading-[1.6] text-graphite">Completed attempts from the past 72 hours appear here.</p>
               </div>
             ) : (
               <div className="max-w-[46ch] py-10">
-                <h3 className="mb-2 font-display text-[19px] font-semibold">Nothing matches those filters</h3>
+                <h3 className="mb-2 font-display text-[19px] font-semibold">No matching attempts</h3>
                 <p className="mb-[18px] text-[15px] leading-[1.6] text-graphite">{emptyLine}</p>
                 <button type="button" onClick={clear} className="cursor-pointer rounded-lg border border-line bg-transparent px-[18px] py-3 font-body text-[15px] font-medium text-ink hover:border-graphite">
                   Clear filters

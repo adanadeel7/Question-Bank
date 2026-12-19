@@ -1,4 +1,5 @@
 import express from "express";
+import rateLimit from "express-rate-limit";
 import {
   getMyStatsHandler,
   updateMyProfileHandler,
@@ -8,8 +9,16 @@ import { protect } from "../middlewares/auth.middleware.js";
 
 const meRouter = express.Router();
 
+const deleteAccountLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: "Too many account deletion attempts, please try again later" },
+});
+
 meRouter.get("/stats", protect, getMyStatsHandler);
 meRouter.patch("/", protect, updateMyProfileHandler);
-meRouter.delete("/", protect, deleteMyAccountHandler);
+meRouter.delete("/", protect, deleteAccountLimiter, deleteMyAccountHandler);
 
 export default meRouter;

@@ -139,37 +139,37 @@ export function TopicPicker() {
     setUnseen(false);
   }
 
-  let emptyAdvice = "Try widening the year range.";
-  let widenLabel = "Widen to 2016 to 2026";
+  let emptyAdvice = "Expand the year range to match more questions.";
+  let widenLabel = "Reset year range (2016–2026)";
   let widen = () => {
     setFrom(2016);
     setTo(2026);
   };
   if (yearWarn) {
-    emptyAdvice = "The year range runs backwards, so nothing can match. Swapping the years fixes it.";
-    widenLabel = "Swap the years";
+    emptyAdvice = "Invalid year range: end year precedes start year.";
+    widenLabel = "Swap start and end years";
     widen = () => {
       setFrom(to);
       setTo(from);
     };
   } else if (variants.length && sessions.includes("Feb/Mar") && !variants.includes("2")) {
-    emptyAdvice = "Feb/Mar papers only exist as variant 2, and you have variant 2 excluded. Clear the variant filter to see them.";
-    widenLabel = "Clear the variant filter";
+    emptyAdvice = "Feb/Mar series is published exclusively as Variant 2. Clear the variant filter to view results.";
+    widenLabel = "Clear variant filter";
     widen = () => setVariants([]);
   } else if (unseen) {
-    emptyAdvice = "You have attempted every question that matches. Turn off the attempted filter to retry them, or widen the year range.";
+    emptyAdvice = "All matching questions have been attempted. Include attempted questions or expand filters.";
     widenLabel = "Include attempted questions";
     widen = () => setUnseen(false);
   } else if (sessions.length || variants.length) {
-    emptyAdvice = "This combination of session and variant has no questions tagged yet. Clearing the session filter usually helps.";
-    widenLabel = "Clear session and variant";
+    emptyAdvice = "No questions match this series and variant combination.";
+    widenLabel = "Clear series and variant";
     widen = () => {
       setSessions([]);
       setVariants([]);
     };
   } else {
-    emptyAdvice = `No reviewed questions have been added for ${currentSubject.name} ${currentPaper.shortName} in this topic yet.`;
-    widenLabel = "Show all topics in this component";
+    emptyAdvice = `No reviewed questions indexed for ${currentSubject.name} ${currentPaper.shortName} under the selected topic.`;
+    widenLabel = "Show all topics in component";
     widen = () => setTopics([]);
   }
 
@@ -253,7 +253,7 @@ export function TopicPicker() {
                   {YEARS.map((y) => <option key={y} value={y}>{y}</option>)}
                 </select>
               </div>
-              {yearWarn && <p className="mt-2 text-[13px] text-ember">The range reads backwards, so nothing can match. Swap the years.</p>}
+              {yearWarn && <p className="mt-2 text-[13px] text-ember">End year must be greater than or equal to start year.</p>}
             </fieldset>
 
             <fieldset className="mb-6 border-none p-0">
@@ -311,8 +311,8 @@ export function TopicPicker() {
                   : loading
                     ? "Loading…"
                     : count
-                      ? `Across ${new Set(hits.map((q) => q.year)).size} years. ${hits.filter((q) => q.attempted).length} you have attempted before.`
-                      : "Nothing to practise with these filters yet."}
+                      ? `${new Set(hits.map((q) => q.year)).size} years · ${hits.filter((q) => q.attempted).length} attempted.`
+                      : "0 matching questions."}
               </span>
             </div>
 
@@ -328,17 +328,17 @@ export function TopicPicker() {
                     </div>
                     <span className="text-sm text-graphite [font-variant-numeric:tabular-nums]">{q.marks} marks</span>
                     <span className="text-right text-[13px]" style={{ color: q.attempted ? "var(--color-graphite)" : "var(--color-ember)" }}>
-                      {q.attempted ? "Attempted" : "New to you"}
+                      {q.attempted ? "Attempted" : "Unattempted"}
                     </span>
                   </div>
                 ))}
                 <p className="mt-3.5 text-sm text-graphite">
-                  {count > MAX_SESSION_LENGTH ? `Showing the first ${MAX_SESSION_LENGTH} of ${count}. The session draws from all of them.` : "That is all of them."}
+                  {count > MAX_SESSION_LENGTH ? `Previewing ${MAX_SESSION_LENGTH} of ${count} matching questions.` : "All matching questions displayed."}
                 </p>
               </div>
             ) : !loading && (
               <div className="mt-[34px] max-w-[44ch]">
-                <h3 className="mb-2 font-display text-[19px] font-semibold">No questions match these filters</h3>
+                <h3 className="mb-2 font-display text-[19px] font-semibold">No matching questions</h3>
                 <p className="mb-[18px] text-[15px] leading-[1.6] text-graphite">{emptyAdvice}</p>
                 <button type="button" onClick={widen} className="cursor-pointer rounded-lg border border-line bg-transparent px-[18px] py-3 font-body text-[15px] font-medium text-ink hover:border-graphite">
                   {widenLabel}
@@ -356,13 +356,13 @@ export function TopicPicker() {
             className="cursor-pointer rounded-lg border-none px-7 py-4 font-body text-base font-semibold text-cobalt-ink transition-colors active:translate-y-px disabled:cursor-not-allowed"
             style={{ background: count === 0 ? "var(--color-graphite)" : "var(--color-cobalt)" }}
           >
-            {count === 0 ? "Nothing to practise" : `Practise ${take}${count > take ? " of these" : take === 1 ? " question" : " questions"}`}
+            {count === 0 ? "No questions selected" : `Start session (${take})`}
           </button>
           <label className="flex cursor-pointer items-center gap-2.5 text-sm text-graphite">
             <input type="checkbox" checked={unseen} onChange={() => setUnseen((v) => !v)} className="m-0 h-4 w-4 cursor-pointer accent-cobalt" />
-            Skip questions I've already attempted
+            Exclude attempted questions
           </label>
-          {count > 0 && <span className="text-sm text-graphite">About {Math.round(shown.reduce((a, q) => a + q.marks, 0) * 1.2)} minutes on paper.</span>}
+          {count > 0 && <span className="text-sm text-graphite">Est. {Math.round(shown.reduce((a, q) => a + q.marks, 0) * 1.2)} min</span>}
         </div>
       </main>
     </div>

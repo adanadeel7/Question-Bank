@@ -477,6 +477,14 @@ async function updateQuestionHandler(req: Request, res: Response) {
     }
 
     const updateData: Record<string, unknown> = { ...result.data };
+    const effectiveType = result.data.questionType ?? existing.questionType ?? "structured";
+    const effectiveCorrectOption = result.data.correctOption ?? existing.correctOption;
+    if (effectiveType === "mcq" && !effectiveCorrectOption) {
+      return res.status(400).json({
+        message: "correctOption (A, B, C, or D) is required for MCQ questions",
+      });
+    }
+
     const oldPublicIdsToDelete: string[] = [];
 
     if (contentFile) {
@@ -495,7 +503,11 @@ async function updateQuestionHandler(req: Request, res: Response) {
       updateData.marking_scheme = newMarkingScheme;
     }
 
-    const question = await Question.findByIdAndUpdate(id, updateData, { returnDocument: "after" });
+    const question = await Question.findByIdAndUpdate(
+      id,
+      { $set: updateData },
+      { returnDocument: "after" },
+    );
 
     // Only delete old assets AFTER the database update succeeds
     if (oldPublicIdsToDelete.length > 0) {

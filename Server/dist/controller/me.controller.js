@@ -10,10 +10,12 @@ const Attempt_models_js_1 = require("../models/Attempt.models.js");
 const History_models_js_1 = require("../models/History.models.js");
 const hash_js_1 = require("../libs/hash.js");
 const auth_controllers_js_1 = require("./auth.controllers.js");
+const syllabus_js_1 = require("../config/syllabus.js");
+const VALID_SUBJECT_CODES = syllabus_js_1.SYLLABUS_SUBJECTS.map((s) => String(s.code));
 const updateProfileSchema = zod_1.z.object({
     name: zod_1.z.string().trim().min(3).max(100).optional(),
     examSession: zod_1.z.string().trim().min(1).max(60).optional(),
-    subjects: zod_1.z.array(zod_1.z.string().trim().min(1).max(20)).min(1).max(10).optional(),
+    subjects: zod_1.z.array(zod_1.z.enum(VALID_SUBJECT_CODES)).min(1).max(10).optional(),
     onboardingCompleted: zod_1.z.boolean().optional(),
 });
 const deleteAccountSchema = zod_1.z.object({

@@ -1,6 +1,7 @@
 import { useNavigate, useLocation } from "react-router-dom";
 import { NavRail } from "../components/NavRail";
 import type { ApiQuestion } from "../lib/api";
+import { topicLabel } from "../lib/topics";
 
 interface Result {
   question: ApiQuestion;
@@ -24,14 +25,14 @@ export function SessionSummary() {
       <div className="grid min-h-screen grid-cols-[76px_minmax(0,1fr)] bg-paper font-body text-ink max-[760px]:grid-cols-1">
         <NavRail />
         <main className="flex flex-col items-center justify-center gap-4 px-10 text-center">
-          <h1 className="font-display text-2xl font-semibold">No session to summarise</h1>
-          <p className="text-graphite">Finish (or end) a practice session and you'll see real results here.</p>
+          <h1 className="font-display text-2xl font-semibold">No session data</h1>
+          <p className="text-graphite">Complete a practice session to view summary metrics.</p>
           <button
             type="button"
             onClick={() => navigate("/topics")}
             className="cursor-pointer rounded-lg border-none bg-cobalt px-6 py-3 font-body text-base font-semibold text-cobalt-ink hover:bg-cobalt-press"
           >
-            Go to Topic Picker
+            Open session builder
           </button>
         </main>
       </div>
@@ -48,17 +49,17 @@ export function SessionSummary() {
   const perQuestionMins = results.length > 0 ? Math.round((durationSeconds / results.length / 60) * 10) / 10 : 0;
 
   const gradeNote =
-    percent >= 80 ? "around a grade A on this paper" :
-    percent >= 65 ? "around a grade B on this paper" :
-    percent >= 50 ? "around a grade C on this paper" :
-    "below a grade C on this paper";
+    percent >= 80 ? "Est. Grade A" :
+    percent >= 65 ? "Est. Grade B" :
+    percent >= 50 ? "Est. Grade C" :
+    "Below Grade C";
 
   return (
     <div className="grid min-h-screen grid-cols-[76px_minmax(0,1fr)] bg-paper font-body text-ink max-[760px]:grid-cols-1">
       <NavRail />
 
       <main className="max-w-[1240px] px-10 pb-[70px] pt-[34px] max-[760px]:px-4 max-[760px]:pb-24 max-[760px]:pt-4.5">
-        <p className="mb-[26px] text-sm text-graphite">Session finished just now.</p>
+        <p className="mb-[26px] text-sm text-graphite">Session summary</p>
 
         <div className="flex flex-wrap items-end gap-x-[54px] gap-y-[38px] border-b border-line pb-[26px]">
           <div>
@@ -66,7 +67,7 @@ export function SessionSummary() {
               <span className="text-[56px] font-semibold leading-none">{totalScore}</span>
               <span className="text-2xl font-medium text-graphite">/ {totalMarks}</span>
             </div>
-            <p className="mt-2 text-[15px] text-graphite">marks, self-marked</p>
+            <p className="mt-2 text-[15px] text-graphite">Marks scored</p>
           </div>
           <div>
             <div className="font-display text-[32px] font-semibold leading-none [font-variant-numeric:tabular-nums]">{percent}%</div>
@@ -76,26 +77,26 @@ export function SessionSummary() {
             <div className="font-display text-[32px] font-semibold leading-none [font-variant-numeric:tabular-nums]">
               {mins}:{String(secs).padStart(2, "0")}
             </div>
-            <p className="mt-2 text-[15px] text-graphite">about {perQuestionMins} minutes a question</p>
+            <p className="mt-2 text-[15px] text-graphite">{perQuestionMins} min/question avg</p>
           </div>
           <div>
             <div className="font-display text-[32px] font-semibold leading-none [font-variant-numeric:tabular-nums]">{attempted.length}</div>
-            <p className="mt-2 text-[15px] text-graphite">of {results.length} attempted{skipped ? `, ${skipped} skipped` : ""}</p>
+            <p className="mt-2 text-[15px] text-graphite">of {results.length} attempted{skipped ? ` · ${skipped} skipped` : ""}</p>
           </div>
         </div>
 
         <section className="pt-[34px]">
-          <h2 className="mb-1 font-display text-[19px] font-semibold">Question by question</h2>
-          <p className="mb-3.5 text-sm text-graphite">Retry anything you want to see again.</p>
+          <h2 className="mb-1 font-display text-[19px] font-semibold">Question breakdown</h2>
+          <p className="mb-3.5 text-sm text-graphite">Select any item to reattempt.</p>
           <div className="border-t border-line">
             {results.map((r, k) => (
               <div key={`${r.question._id}-${k}`} className="grid grid-cols-[26px_minmax(0,1fr)_74px_62px] items-center gap-3.5 border-b border-line py-3.5">
                 <span className="font-display text-sm font-semibold text-graphite [font-variant-numeric:tabular-nums]">{k + 1}</span>
                 <div className="min-w-0">
                   <div className="text-[15px] font-medium [font-variant-numeric:tabular-nums]">
-                    {r.question.code} Paper {r.question.variant} · {r.question.session} {r.question.year} · Q{r.question.question_number}
+                    {r.question.code} P{r.question.paper ?? 1}V{r.question.variant} · {r.question.session} {r.question.year} · Q{r.question.question_number}
                   </div>
-                  <div className="mt-0.5 text-[13px] text-graphite">{r.question.topic}</div>
+                  <div className="mt-0.5 text-[13px] text-graphite">{topicLabel(r.question.topic)}</div>
                 </div>
                 <span
                   className="text-right font-display text-base font-semibold [font-variant-numeric:tabular-nums]"
@@ -121,14 +122,14 @@ export function SessionSummary() {
             onClick={() => navigate("/topics")}
             className="cursor-pointer rounded-lg border-none bg-cobalt px-7 py-4 font-body text-base font-semibold text-cobalt-ink transition-colors hover:bg-cobalt-press active:translate-y-px focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-cobalt"
           >
-            Practise more
+            New session
           </button>
           <button
             type="button"
             onClick={() => navigate("/dashboard")}
             className="cursor-pointer rounded-lg border border-line bg-transparent px-7 py-4 font-body text-[15px] font-medium text-ink hover:border-graphite"
           >
-            Back to dashboard
+            Dashboard
           </button>
         </div>
       </main>

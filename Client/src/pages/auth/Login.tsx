@@ -31,31 +31,42 @@ export function Login() {
     const live = catalog?.subjects?.find((s) => s.code === subj.code);
     const count = live?.count ?? 0;
     return {
-      subject: `${subj.name} ${subj.code}`,
-      count: catalog === null ? "…" : count > 0 ? count.toLocaleString("en-GB") : "Ready",
+      code: subj.code,
+      name: subj.name,
+      papers: subj.papers.map((p) => `P${p.paper}`).join(", "),
+      count: catalog === null ? "…" : count > 0 ? count.toLocaleString("en-GB") : "0",
     };
   });
 
   return (
     <AuthLayout
-      heading="Back to it."
-      subheading="Sign in to pick up your drill and track your mastery."
-      footNote="Need a fresh verification link or password reset? Use the options above."
-      asideHeading="What is in the bank"
+      heading="Sign in"
+      subheading="Access past-paper practice sessions, marking schemes, and topic analytics."
+      footNote="Use Forgot password above to reset credentials or resend an email verification link."
+      asideHeading="Bank coverage"
       asideBlurb={
         catalog === null
-          ? "Loading live past-paper question counts…"
-          : `${totalCount.toLocaleString("en-GB")} reviewed past-paper questions across ${SYLLABUS_SUBJECTS.length} Cambridge A-Level subjects.`
+          ? "Loading catalog counts…"
+          : `${totalCount.toLocaleString("en-GB")} reviewed questions indexed across ${SYLLABUS_SUBJECTS.length} Cambridge A-Level subjects.`
       }
       asideContent={
-        <div className="border-t border-line">
+        <div className="overflow-hidden rounded-xl border border-line bg-surface">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] border-b border-line bg-paper px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-graphite">
+            <span>Subject</span>
+            <span>Questions</span>
+          </div>
           {subjects.map((c) => (
             <div
-              key={c.subject}
-              className="flex items-baseline justify-between gap-[14px] border-b border-line py-3"
+              key={c.code}
+              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-line px-4 py-3 last:border-b-0"
             >
-              <span className="min-w-0 text-[15px]">{c.subject}</span>
-              <span className="font-display text-[15px] font-semibold [font-variant-numeric:tabular-nums]">
+              <div className="min-w-0">
+                <div className="text-sm font-medium text-ink">
+                  {c.name} <span className="text-graphite">{c.code}</span>
+                </div>
+                <div className="text-xs text-graphite">{c.papers}</div>
+              </div>
+              <span className="font-display text-sm font-semibold text-ink [font-variant-numeric:tabular-nums]">
                 {c.count}
               </span>
             </div>
@@ -64,15 +75,15 @@ export function Login() {
       }
     >
       {oauthError && (
-        <p className="mb-4 max-w-[420px] rounded-lg border border-ember bg-[rgba(184,87,8,.07)] px-3.5 py-2.5 text-sm text-ember">
+        <p className="mb-4 rounded-lg border border-ember/40 bg-[rgba(184,87,8,.07)] px-3.5 py-2.5 text-sm text-ember">
           {oauthError}
         </p>
       )}
       <AuthForm mode="login" onSubmit={handleSubmit} />
-      <p className="mt-[18px] text-[15px] text-graphite">
-        No account yet?{" "}
+      <p className="mt-5 text-sm text-graphite">
+        No account?{" "}
         <Link to="/signup" className="font-semibold text-cobalt hover:underline">
-          Create one
+          Create account
         </Link>
       </p>
     </AuthLayout>

@@ -1,270 +1,33 @@
 """
 Shared Cambridge A-Level syllabus catalog for the AI Agent.
-Must stay in sync with Server/src/config/syllabus.ts and Client/src/lib/syllabus.ts.
+Reads directly from Server/src/config/syllabus.json (single source of truth).
 """
 
 from __future__ import annotations
 
-SYLLABUS_TOPICS: dict[tuple[int, int], tuple[str, list[str]]] = {
-    (9709, 1): (
-        "Mathematics 9709 Paper 1 (Pure Mathematics 1)",
-        [
-            "quadratics",
-            "functions",
-            "coordinate-geometry",
-            "circular-measure",
-            "trigonometry",
-            "series",
-            "differentiation",
-            "integration",
-        ],
-    ),
-    (9709, 3): (
-        "Mathematics 9709 Paper 3 (Pure Mathematics 3)",
-        [
-            "algebra",
-            "logarithms-exponentials",
-            "trigonometry-p3",
-            "differentiation-p3",
-            "integration-p3",
-            "numerical-solutions",
-            "vectors",
-            "differential-equations",
-            "complex-numbers",
-        ],
-    ),
-    (9709, 4): (
-        "Mathematics 9709 Paper 4 (Mechanics)",
-        [
-            "forces-equilibrium",
-            "kinematics",
-            "momentum",
-            "newtons-laws",
-            "energy-work-power",
-        ],
-    ),
-    (9709, 5): (
-        "Mathematics 9709 Paper 5 (Probability & Statistics 1)",
-        [
-            "representation-of-data",
-            "permutations-combinations",
-            "probability",
-            "discrete-random-variables",
-            "normal-distribution",
-        ],
-    ),
-    (9702, 1): (
-        "Physics 9702 Paper 1 (AS Multiple Choice)",
-        [
-            "physical-quantities-units",
-            "kinematics-physics",
-            "dynamics",
-            "forces-density-pressure",
-            "work-energy-power",
-            "deformation-of-solids",
-            "waves",
-            "superposition",
-            "electricity",
-            "dc-circuits",
-            "particle-physics",
-        ],
-    ),
-    (9702, 2): (
-        "Physics 9702 Paper 2 (AS Structured Questions)",
-        [
-            "physical-quantities-units",
-            "kinematics-physics",
-            "dynamics",
-            "forces-density-pressure",
-            "work-energy-power",
-            "deformation-of-solids",
-            "waves",
-            "superposition",
-            "electricity",
-            "dc-circuits",
-            "particle-physics",
-        ],
-    ),
-    (9702, 4): (
-        "Physics 9702 Paper 4 (A-Level Structured Questions)",
-        [
-            "motion-in-a-circle",
-            "gravitational-fields",
-            "temperature-ideal-gases",
-            "thermodynamics",
-            "oscillations",
-            "electric-fields",
-            "capacitance",
-            "magnetic-fields",
-            "alternating-currents",
-            "quantum-physics",
-            "nuclear-physics",
-            "medical-physics",
-            "astronomy-cosmology",
-        ],
-    ),
-    (9701, 1): (
-        "Chemistry 9701 Paper 1 (AS Multiple Choice)",
-        [
-            "atomic-structure",
-            "atoms-molecules-stoichiometry",
-            "chemical-bonding",
-            "states-of-matter",
-            "chemical-energetics",
-            "electrochemistry",
-            "equilibria",
-            "reaction-kinetics",
-            "periodicity",
-            "group-2",
-            "group-17",
-            "nitrogen-sulfur",
-            "organic-chemistry-as",
-        ],
-    ),
-    (9701, 2): (
-        "Chemistry 9701 Paper 2 (AS Structured Questions)",
-        [
-            "atomic-structure",
-            "atoms-molecules-stoichiometry",
-            "chemical-bonding",
-            "states-of-matter",
-            "chemical-energetics",
-            "electrochemistry",
-            "equilibria",
-            "reaction-kinetics",
-            "periodicity",
-            "group-2",
-            "group-17",
-            "nitrogen-sulfur",
-            "organic-chemistry-as",
-        ],
-    ),
-    (9701, 4): (
-        "Chemistry 9701 Paper 4 (A-Level Structured Questions)",
-        [
-            "chemical-energetics-a2",
-            "electrochemistry-a2",
-            "equilibria-a2",
-            "reaction-kinetics-a2",
-            "transition-elements",
-            "organic-chemistry-a2",
-            "analytical-techniques",
-        ],
-    ),
-    (9618, 1): (
-        "Computer Science 9618 Paper 1 (Theory Fundamentals)",
-        [
-            "information-representation",
-            "communication",
-            "hardware",
-            "processor-fundamentals",
-            "system-software",
-            "security-privacy-integrity",
-            "ethics-ownership",
-            "databases",
-        ],
-    ),
-    (9618, 2): (
-        "Computer Science 9618 Paper 2 (Problem-solving & Programming)",
-        [
-            "algorithm-design",
-            "data-types-structures",
-            "programming",
-            "software-development",
-        ],
-    ),
-    (9609, 1): (
-        "Business 9609 Paper 1 (Business Concepts 1 - AS)",
-        [
-            "enterprise",
-            "business-structure",
-            "size-of-business",
-            "business-objectives",
-            "stakeholders",
-            "human-resource-management-as",
-            "motivation",
-            "management",
-            "marketing-as",
-            "market-research",
-            "marketing-mix",
-            "operations-management-as",
-            "inventory-management",
-            "capacity-utilisation-outsourcing",
-            "business-finance",
-            "cash-flow-forecasting",
-            "costs",
-            "budgets",
-        ],
-    ),
-    (9609, 2): (
-        "Business 9609 Paper 2 (Business Concepts 2 - AS Data Response)",
-        [
-            "enterprise",
-            "business-structure",
-            "size-of-business",
-            "business-objectives",
-            "stakeholders",
-            "human-resource-management-as",
-            "motivation",
-            "management",
-            "marketing-as",
-            "market-research",
-            "marketing-mix",
-            "operations-management-as",
-            "inventory-management",
-            "capacity-utilisation-outsourcing",
-            "business-finance",
-            "cash-flow-forecasting",
-            "costs",
-            "budgets",
-        ],
-    ),
-    (9609, 3): (
-        "Business 9609 Paper 3 (Business Decision-Making - A-Level)",
-        [
-            "external-influences",
-            "business-strategy",
-            "corporate-planning",
-            "organisational-structure",
-            "business-communication",
-            "leadership",
-            "human-resource-strategy",
-            "marketing-analysis",
-            "marketing-strategy",
-            "location-scale",
-            "quality-management",
-            "operations-strategy",
-            "financial-statements",
-            "ratio-analysis",
-            "investment-appraisal",
-            "finance-accounting-strategy",
-        ],
-    ),
-    (9609, 4): (
-        "Business 9609 Paper 4 (Business Strategy - A-Level)",
-        [
-            "external-influences",
-            "business-strategy",
-            "corporate-planning",
-            "human-resource-strategy",
-            "marketing-strategy",
-            "operations-strategy",
-            "finance-accounting-strategy",
-        ],
-    ),
-}
+import json
+from pathlib import Path
 
-SUBJECT_NAMES: dict[int, str] = {
-    9709: "Mathematics",
-    9702: "Physics",
-    9701: "Chemistry",
-    9618: "Computer Science",
-    9609: "Business",
-}
+_SYLLABUS_JSON = Path(__file__).resolve().parent.parent / "Server" / "src" / "config" / "syllabus.json"
+
+with _SYLLABUS_JSON.open("r", encoding="utf-8") as _f:
+    _RAW_SUBJECTS: list[dict] = json.load(_f)
+
+SYLLABUS_TOPICS: dict[tuple[int, int], tuple[str, list[str]]] = {}
+SUBJECT_NAMES: dict[int, str] = {}
+
+for _subj in _RAW_SUBJECTS:
+    _code = int(_subj["code"])
+    _name = str(_subj["name"])
+    SUBJECT_NAMES[_code] = _name
+    for _p in _subj["papers"]:
+        _paper_num = int(_p["paper"])
+        _label = f"{_name} {_code} {_p['name']}"
+        _slugs = [str(t["value"]) for t in _p["topics"]]
+        SYLLABUS_TOPICS[(_code, _paper_num)] = (_label, _slugs)
 
 
 def get_component_syllabus(code: int, paper: int) -> tuple[str, list[str]]:
     if (code, paper) in SYLLABUS_TOPICS:
         return SYLLABUS_TOPICS[(code, paper)]
-    # Fallback to 9709 Paper 1 if unknown
     return SYLLABUS_TOPICS[(9709, 1)]

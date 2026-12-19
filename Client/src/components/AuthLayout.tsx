@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { Link } from "react-router-dom";
+import { useTheme } from "../context/ThemeContext";
 
 interface AuthLayoutProps {
   stepLabel?: string;
@@ -21,45 +23,77 @@ export function AuthLayout({
   asideBlurb,
   asideContent,
 }: AuthLayoutProps) {
+  const { resolvedTheme, toggleTheme } = useTheme();
+
   return (
-    <div className="min-h-screen bg-paper text-ink font-body">
+    <div className="min-h-screen bg-paper font-body text-ink">
       <div className="grid min-h-screen grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] max-[940px]:grid-cols-1">
-        <div className="flex min-h-screen flex-col bg-surface px-[54px] pt-[34px] pb-[48px] max-[600px]:px-[18px] max-[600px]:pt-[26px] max-[600px]:pb-[34px]">
-          <div className="mb-auto flex items-center gap-[11px]">
-            <div className="grid h-8 w-8 place-items-center rounded-lg bg-ink font-display text-sm font-bold text-paper">
-              Q
+        <div className="flex min-h-screen flex-col bg-surface px-12 pb-10 pt-8 max-[600px]:px-5 max-[600px]:pb-8 max-[600px]:pt-6">
+          <div className="mb-auto flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <Link to="/" className="flex items-center gap-2.5 text-ink hover:no-underline">
+                <div className="grid h-8 w-8 place-items-center rounded-lg bg-ink font-display text-sm font-bold text-paper">
+                  Q
+                </div>
+                <span className="font-display text-[17px] font-semibold tracking-[-0.01em]">
+                  Questionbank
+                </span>
+              </Link>
+              {stepLabel && (
+                <span className="rounded-md border border-line bg-paper px-2 py-0.5 text-xs font-medium text-graphite">
+                  {stepLabel}
+                </span>
+              )}
             </div>
-            <span className="font-display text-[17px] font-semibold">Questionbank</span>
-            {stepLabel && (
-              <span className="ml-[14px] text-sm text-graphite">{stepLabel}</span>
-            )}
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={toggleTheme}
+                title={resolvedTheme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+                className="cursor-pointer rounded-lg border border-line bg-transparent px-2.5 py-1.5 text-xs font-medium text-graphite transition-colors hover:border-graphite hover:text-ink"
+              >
+                {resolvedTheme === "dark" ? "Light" : "Dark"}
+              </button>
+              <Link
+                to="/"
+                className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-graphite transition-colors hover:bg-tint hover:text-ink hover:no-underline"
+              >
+                Home
+              </Link>
+            </div>
           </div>
 
-          <div className="max-w-[520px] py-[44px]">
-            <h1 className="mb-3 text-[38px] font-semibold leading-[1.12] tracking-[-0.4px] font-display max-[940px]:text-[32px] max-[600px]:text-[27px]">
+          <div className="mx-auto w-full max-w-[440px] py-10">
+            <h1 className="mb-2 font-display text-[32px] font-semibold leading-[1.14] tracking-[-0.02em] max-[600px]:text-[26px]">
               {heading}
             </h1>
-            <p className="mb-[30px] text-[17px] leading-[1.6] text-graphite">{subheading}</p>
+            <p className="mb-7 text-[15px] leading-[1.55] text-graphite">{subheading}</p>
 
             {children}
           </div>
 
-          <p className="mt-auto max-w-[52ch] text-[13px] leading-[1.55] text-graphite">
+          <p className="mx-auto mt-auto w-full max-w-[440px] text-xs leading-[1.55] text-graphite">
             {footNote}
           </p>
         </div>
 
-        <aside className="flex flex-col gap-[26px] border-l border-line px-10 pt-[34px] pb-[48px] max-[940px]:border-l-0 max-[940px]:border-t">
-          <div>
-            <h2 className="mb-1 font-display text-[19px] font-semibold">{asideHeading}</h2>
-            <p className="text-sm leading-[1.55] text-graphite">{asideBlurb}</p>
+        <aside className="flex flex-col justify-between gap-8 border-l border-line bg-paper px-12 pb-10 pt-10 max-[940px]:border-l-0 max-[940px]:border-t max-[600px]:px-5">
+          <div className="mx-auto w-full max-w-[420px] pt-6 max-[940px]:pt-0">
+            <div className="mb-6">
+              <h2 className="mb-1.5 font-display text-lg font-semibold tracking-[-0.01em]">
+                {asideHeading}
+              </h2>
+              <p className="text-sm leading-[1.55] text-graphite">{asideBlurb}</p>
+            </div>
+
+            {asideContent}
           </div>
 
-          {asideContent}
-
-          <p className="mt-auto text-[13px] leading-[1.55] text-graphite">
+          <p className="mx-auto w-full max-w-[420px] border-t border-line pt-5 text-xs leading-[1.55] text-graphite">
             Past-paper questions and marking schemes are the copyright of Cambridge Assessment
-            International Education. Questionbank is not affiliated with or endorsed by Cambridge.
+            International Education. Questionbank is an independent platform and is not affiliated
+            with or endorsed by Cambridge.
           </p>
         </aside>
       </div>

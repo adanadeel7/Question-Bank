@@ -1,5 +1,9 @@
 import { useEffect, useState } from "react";
-import { getMyStatsRequest, getPublicCatalogRequest } from "../lib/api";
+import {
+  getMyStatsRequest,
+  getPublicCatalogRequest,
+  type PublicCatalogResponse,
+} from "../lib/api";
 import { getTopicsForComponent } from "../lib/syllabus";
 
 export interface TopicRow {
@@ -14,6 +18,7 @@ export interface TopicRow {
 
 export function useTopicStats(code = 9709, paper = 1) {
   const [rows, setRows] = useState<TopicRow[] | null>(null);
+  const [catalog, setCatalog] = useState<PublicCatalogResponse | null>(null);
   const [totalAttempted, setTotalAttempted] = useState(0);
   const [totalMarksScored, setTotalMarksScored] = useState(0);
   const [totalMarksPossible, setTotalMarksPossible] = useState(0);
@@ -28,9 +33,10 @@ export function useTopicStats(code = 9709, paper = 1) {
     const componentTopics = getTopicsForComponent(code, paper);
 
     Promise.all([getMyStatsRequest(), getPublicCatalogRequest()])
-      .then(([statsRes, catalog]) => {
+      .then(([statsRes, catalogRes]) => {
         if (cancelled) return;
-        const catalogPaper = catalog.subjects
+        setCatalog(catalogRes);
+        const catalogPaper = catalogRes.subjects
           ?.find((s) => s.code === code)
           ?.papers.find((p) => p.paper === paper);
 
@@ -38,7 +44,7 @@ export function useTopicStats(code = 9709, paper = 1) {
         if (catalogPaper) {
           for (const t of catalogPaper.topics) countMap.set(t.slug, t.count);
         } else {
-          for (const t of catalog.topics) countMap.set(t.slug, t.count);
+          for (const t of catalogRes.topics) countMap.set(t.slug, t.count);
         }
 
         const merged: TopicRow[] = componentTopics.map((t) => {
@@ -74,5 +80,5 @@ export function useTopicStats(code = 9709, paper = 1) {
     };
   }, [code, paper]);
 
-  return { rows, totalAttempted, totalMarksScored, totalMarksPossible, loading, error };
+  return { rows, catalog, totalAttempted, totalMarksScored, totalMarksPossible, loading, error };
 }

@@ -80,10 +80,10 @@ export function TopicBrowse() {
         <div className="grid grid-cols-[minmax(0,1fr)_300px] items-end gap-14 border-b border-line pb-[30px] max-[900px]:grid-cols-1 max-[900px]:gap-[22px]">
           <div>
             <h1 className="mb-3.5 max-w-none font-display text-[40px] font-semibold leading-[1.1] tracking-[-0.4px] max-[900px]:text-[34px] max-[600px]:text-[28px]">
-              Cambridge A-Level subjects, components, and syllabus topics
+              Cambridge A-Level syllabus catalog
             </h1>
             <p className="max-w-[54ch] text-[17px] leading-[1.6] text-graphite">
-              Browse Mathematics (9709), Physics (9702), Chemistry (9701), and Computer Science (9618) by paper component. Counts update live as questions clear review.
+              {SYLLABUS_SUBJECTS.map((s) => `${s.name} (${s.code})`).join(", ")}. Counts update automatically as questions pass review.
             </p>
           </div>
           <div className="flex flex-col gap-3.5">
@@ -162,14 +162,14 @@ export function TopicBrowse() {
           <div className="flex flex-wrap items-end justify-between gap-6">
             <div>
               <h2 className="mb-2.5 max-w-[30ch] font-display text-[26px] font-semibold">
-                {total > 0 ? `Pick one of the ${total} questions and see how you do` : "Create an account to start practising"}
+                {total > 0 ? `${total.toLocaleString("en-GB")} reviewed questions available` : "Create an account to start practising"}
               </h2>
               <p className="max-w-[50ch] text-base leading-[1.6] text-graphite">
-                Browsing is open to anyone. An account is only needed to attempt questions and keep a record of what you've scored.
+                Catalog browsing is public. An account is required to attempt questions and store attempt history.
               </p>
             </div>
             <Link to="/signup" className="rounded-lg bg-cobalt px-6.5 py-4 text-[17px] font-semibold text-cobalt-ink transition-colors hover:bg-cobalt-press hover:no-underline">
-              Create a free account
+              Create account
             </Link>
           </div>
         </section>
