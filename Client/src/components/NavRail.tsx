@@ -1,6 +1,7 @@
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
+import { BrandMark } from "./BrandLogo";
 
 const NAV = [
   { label: "Dashboard", to: "/dashboard", d: "M3 10.5 12 3l9 7.5M5.5 9.5V21h13V9.5" },
@@ -17,9 +18,7 @@ export function NavRail() {
 
   return (
     <nav className="sticky top-0 flex h-screen flex-col items-center gap-1 border-r border-line bg-surface py-5 max-[760px]:fixed max-[760px]:inset-x-0 max-[760px]:top-auto max-[760px]:bottom-0 max-[760px]:h-[60px] max-[760px]:flex-row max-[760px]:justify-around max-[760px]:border-r-0 max-[760px]:border-t max-[760px]:px-2">
-      <div className="mb-[18px] grid h-[34px] w-[34px] place-items-center rounded-lg bg-ink font-display text-[15px] font-bold text-paper max-[760px]:hidden">
-        Q
-      </div>
+      <BrandMark size="md" className="mb-[18px] max-[760px]:hidden" />
       {NAV.map((n) => {
         const active = location.pathname === n.to;
         return (

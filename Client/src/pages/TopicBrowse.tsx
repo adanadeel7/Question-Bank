@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { Moon, Sun } from "lucide-react";
+import { BrandLogo } from "../components/BrandLogo";
 import { getPublicCatalogRequest, type PublicCatalogResponse } from "../lib/api";
 import { useTheme } from "../context/ThemeContext";
 import { SYLLABUS_SUBJECTS } from "../lib/syllabus";
@@ -11,7 +13,7 @@ export function TopicBrowse() {
 
   useEffect(() => {
     const prevTitle = document.title;
-    document.title = "Cambridge A-Level Syllabus Topics & Past Paper Catalog — Questionbank";
+    document.title = "Cambridge A-Level Syllabus Topics & Past Paper Catalog — Reviseify";
     getPublicCatalogRequest()
       .then((data) => setCatalog(data))
       .catch(() => setCatalog({ totalQuestions: 0, topics: [], sampleQuestion: null }));
@@ -58,9 +60,8 @@ export function TopicBrowse() {
   return (
     <div className="bg-paper font-body text-ink">
       <header className="mx-auto flex max-w-[1360px] items-center gap-4.5 px-10 py-5 max-[600px]:px-[18px]">
-        <Link to="/" className="flex items-center gap-2.5 text-ink hover:no-underline">
-          <div className="grid h-8 w-8 place-items-center rounded-lg bg-ink font-display text-sm font-bold text-paper">Q</div>
-          <span className="font-display text-[17px] font-semibold">Questionbank</span>
+        <Link to="/" className="text-ink hover:no-underline">
+          <BrandLogo size="sm" />
         </Link>
         <nav className="ml-6.5 flex gap-5.5 max-[600px]:hidden">
           <span className="text-[15px] font-semibold text-ink">Browse topics</span>
@@ -70,10 +71,11 @@ export function TopicBrowse() {
           <button
             type="button"
             onClick={toggleTheme}
+            aria-label={resolvedTheme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
             title={resolvedTheme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-            className="cursor-pointer rounded-lg border border-line bg-transparent px-3 py-2 text-sm font-medium text-graphite transition-colors hover:border-graphite hover:text-ink"
+            className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-line bg-transparent text-graphite transition-colors hover:border-graphite hover:text-ink"
           >
-            {resolvedTheme === "dark" ? "Light" : "Dark"}
+            {resolvedTheme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </button>
           <Link to="/login" className="rounded-lg px-3.5 py-2.5 text-[15px] font-medium text-ink hover:bg-tint hover:no-underline">Log in</Link>
           <Link to="/signup" className="rounded-lg border border-line px-4 py-2.5 text-[15px] font-semibold text-ink hover:border-graphite hover:no-underline">Create an account</Link>
@@ -181,12 +183,12 @@ export function TopicBrowse() {
       </main>
 
       <footer className="mx-auto flex max-w-[1360px] flex-wrap items-baseline gap-x-6.5 gap-y-3 border-t border-line px-10 py-[34px] max-[600px]:px-[18px]">
-        <span className="text-sm text-graphite">Questionbank</span>
+        <span className="text-sm text-graphite">Reviseify</span>
         <Link to="/" className="text-sm text-graphite hover:text-ink">Home</Link>
         <Link to="/login" className="text-sm text-graphite hover:text-ink">Log in</Link>
         <span className="ml-auto max-w-[56ch] text-[13px] leading-[1.5] text-graphite">
           Past-paper questions and marking schemes are the copyright of Cambridge Assessment International Education.
-          Questionbank is not affiliated with or endorsed by Cambridge.
+          Reviseify is not affiliated with or endorsed by Cambridge.
         </span>
       </footer>
     </div>

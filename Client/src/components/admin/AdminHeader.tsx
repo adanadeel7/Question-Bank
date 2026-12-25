@@ -24,7 +24,7 @@ export function AdminHeader({
         to="/admin"
         className="font-display text-sm font-semibold text-[#E8EBEF] hover:text-white hover:no-underline"
       >
-        Questionbank admin
+        Reviseify admin
       </Link>
       <nav className="flex flex-wrap gap-4">
         {NAV_ITEMS.map((item) =>

@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { Moon, Sun } from "lucide-react";
 import { useTheme } from "../context/ThemeContext";
+import { BrandLogo } from "./BrandLogo";
 
 interface AuthLayoutProps {
   stepLabel?: string;
@@ -31,13 +33,8 @@ export function AuthLayout({
         <div className="flex min-h-screen flex-col bg-surface px-12 pb-10 pt-8 max-[600px]:px-5 max-[600px]:pb-8 max-[600px]:pt-6">
           <div className="mb-auto flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <Link to="/" className="flex items-center gap-2.5 text-ink hover:no-underline">
-                <div className="grid h-8 w-8 place-items-center rounded-lg bg-ink font-display text-sm font-bold text-paper">
-                  Q
-                </div>
-                <span className="font-display text-[17px] font-semibold tracking-[-0.01em]">
-                  Questionbank
-                </span>
+              <Link to="/" className="text-ink hover:no-underline">
+                <BrandLogo size="sm" />
               </Link>
               {stepLabel && (
                 <span className="rounded-md border border-line bg-paper px-2 py-0.5 text-xs font-medium text-graphite">
@@ -50,10 +47,11 @@ export function AuthLayout({
               <button
                 type="button"
                 onClick={toggleTheme}
+                aria-label={resolvedTheme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
                 title={resolvedTheme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-                className="cursor-pointer rounded-lg border border-line bg-transparent px-2.5 py-1.5 text-xs font-medium text-graphite transition-colors hover:border-graphite hover:text-ink"
+                className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-line bg-transparent text-graphite transition-colors hover:border-graphite hover:text-ink"
               >
-                {resolvedTheme === "dark" ? "Light" : "Dark"}
+                {resolvedTheme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
               </button>
               <Link
                 to="/"
@@ -92,7 +90,7 @@ export function AuthLayout({
 
           <p className="mx-auto w-full max-w-[420px] border-t border-line pt-5 text-xs leading-[1.55] text-graphite">
             Past-paper questions and marking schemes are the copyright of Cambridge Assessment
-            International Education. Questionbank is an independent platform and is not affiliated
+            International Education. Reviseify is an independent platform and is not affiliated
             with or endorsed by Cambridge.
           </p>
         </aside>

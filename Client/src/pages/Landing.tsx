@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { Moon, Sun } from "lucide-react";
+import { BrandLogo } from "../components/BrandLogo";
 import { getPublicCatalogRequest, type McqOption, type PublicCatalogResponse } from "../lib/api";
 import { useTheme } from "../context/ThemeContext";
 import { useAuth } from "../context/AuthContext";
@@ -37,7 +39,7 @@ const QA_ITEMS = [
     a: "You drill weak topics directly, track minutes per mark against exam pace, and redo mistakes in one click.",
   },
   {
-    q: "Is Questionbank free?",
+    q: "Is Reviseify free?",
     a: "Yes — 100% free with no subscription. Every question crop is human-reviewed before publishing.",
   },
 ];
@@ -132,10 +134,7 @@ export function Landing() {
   return (
     <div className="bg-paper font-body text-ink">
       <header className="mx-auto flex max-w-[1360px] items-center gap-4.5 px-10 py-5 max-[600px]:px-[18px]">
-        <div className="flex items-center gap-2.5">
-          <div className="grid h-8 w-8 place-items-center rounded-lg bg-ink font-display text-sm font-bold text-paper">Q</div>
-          <span className="font-display text-[17px] font-semibold">Questionbank</span>
-        </div>
+        <BrandLogo size="sm" />
         <nav className="ml-6.5 flex gap-5.5 max-[600px]:hidden">
           <a href="#coverage" className="text-[15px] font-medium text-graphite hover:text-ink hover:no-underline">Coverage</a>
           <a href="#topics" className="text-[15px] font-medium text-graphite hover:text-ink hover:no-underline">Browse topics</a>
@@ -145,10 +144,11 @@ export function Landing() {
           <button
             type="button"
             onClick={toggleTheme}
+            aria-label={resolvedTheme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
             title={resolvedTheme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-            className="cursor-pointer rounded-lg border border-line bg-transparent px-3 py-2 text-sm font-medium text-graphite transition-colors hover:border-graphite hover:text-ink"
+            className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-line bg-transparent text-graphite transition-colors hover:border-graphite hover:text-ink"
           >
-            {resolvedTheme === "dark" ? "Light" : "Dark"}
+            {resolvedTheme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </button>
           {user ? (
             <>
@@ -470,7 +470,7 @@ export function Landing() {
       </main>
 
       <footer className="mx-auto flex max-w-[1360px] flex-wrap items-baseline gap-x-6.5 gap-y-3 border-t border-line px-10 py-[34px] max-[600px]:px-[18px]">
-        <span className="text-sm text-graphite">Questionbank</span>
+        <span className="text-sm text-graphite">Reviseify</span>
         <Link to="/browse" className="text-sm text-graphite hover:text-ink">Browse topics</Link>
         <Link to={user ? "/dashboard" : "/login"} className="text-sm text-graphite hover:text-ink">
           {user ? "Dashboard" : "Log in"}

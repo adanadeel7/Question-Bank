@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { Monitor, Moon, Sun } from "lucide-react";
 import { NavRail } from "../components/NavRail";
 import { useAuth } from "../context/AuthContext";
 import { useTheme, type ThemePreference } from "../context/ThemeContext";
@@ -225,13 +226,20 @@ export function ProfileSettings() {
                         setPreference(t.value);
                         flashSaved();
                       }}
-                      className="cursor-pointer border-r border-line px-[18px] py-2.5 font-body text-sm font-medium transition-colors last:border-r-0"
+                      className="inline-flex cursor-pointer items-center gap-1.5 border-r border-line px-[18px] py-2.5 font-body text-sm font-medium transition-colors last:border-r-0"
                       style={{
                         background: on ? "var(--color-ink)" : "transparent",
                         color: on ? "var(--color-paper)" : "var(--color-ink)",
                       }}
                     >
-                      {t.name}
+                      {t.value === "light" ? (
+                        <Sun className="h-4 w-4" />
+                      ) : t.value === "dark" ? (
+                        <Moon className="h-4 w-4" />
+                      ) : (
+                        <Monitor className="h-4 w-4" />
+                      )}
+                      <span>{t.name}</span>
                     </button>
                   );
                 })}
