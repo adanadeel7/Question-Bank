@@ -1,6 +1,10 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { getAdminOverviewRequest, type AdminOverviewResponse } from "../../lib/api";
+import {
+  getAdminOverviewRequest,
+  reviewAllQuestionsRequest,
+  type AdminOverviewResponse,
+} from "../../lib/api";
 import { AdminHeader } from "../../components/admin/AdminHeader";
 import { AttemptsChart } from "../../components/admin/AttemptsChart";
 
@@ -8,6 +12,16 @@ export function AdminDashboard() {
   const [data, setData] = useState<AdminOverviewResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [approvingAll, setApprovingAll] = useState(false);
+  const [actionMessage, setActionMessage] = useState("");
+
+  const loadOverview = useCallback(() => {
+    return getAdminOverviewRequest()
+      .then((res) => setData(res))
+      .catch((err) => {
+        setError(err instanceof Error ? err.message : "Could not load admin overview");
+      });
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -25,6 +39,30 @@ export function AdminDashboard() {
       cancelled = true;
     };
   }, []);
+
+  async function handleApproveAll() {
+    if (!data || data.questions.unreviewed === 0 || approvingAll) return;
+    if (
+      !window.confirm(
+        `Approve all ${data.questions.unreviewed} unreviewed questions across all subjects? They will become live to students immediately.`,
+      )
+    ) {
+      return;
+    }
+
+    setApprovingAll(true);
+    setActionMessage("");
+    setError("");
+    try {
+      const res = await reviewAllQuestionsRequest();
+      setActionMessage(res.message);
+      await loadOverview();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not approve all questions");
+    } finally {
+      setApprovingAll(false);
+    }
+  }
 
   const totalQ = data?.questions.total ?? 0;
   const reviewedQ = data?.questions.reviewed ?? 0;
@@ -107,7 +145,17 @@ export function AdminDashboard() {
                     Only reviewed questions are visible to students. Click any subject to browse or review its drafts.
                   </p>
                 </div>
-                <div className="flex gap-3 text-[13px] font-medium">
+                <div className="flex flex-wrap items-center gap-3 text-[13px] font-medium">
+                  {unreviewedQ > 0 && (
+                    <button
+                      type="button"
+                      disabled={approvingAll}
+                      onClick={() => void handleApproveAll()}
+                      className="cursor-pointer border-none bg-cobalt px-3 py-1.5 text-xs font-semibold text-cobalt-ink transition-colors hover:bg-cobalt-press disabled:opacity-50"
+                    >
+                      {approvingAll ? "Approving…" : `Approve all (${unreviewedQ})`}
+                    </button>
+                  )}
                   <Link to="/admin/queue" className="text-ember hover:underline">
                     Open review queue ({unreviewedQ})
                   </Link>
@@ -116,6 +164,9 @@ export function AdminDashboard() {
                   </Link>
                 </div>
               </div>
+              {actionMessage && (
+                <p className="mb-3 text-xs font-medium text-cobalt">{actionMessage}</p>
+              )}
 
               <div className="border-t border-admin-line">
                 <div className="grid grid-cols-[minmax(180px,1.2fr)_minmax(180px,1.4fr)_80px_80px_80px_auto] gap-3 border-b border-admin-line py-2 text-xs text-admin-graphite max-[820px]:hidden">

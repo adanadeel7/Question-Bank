@@ -14,6 +14,7 @@ const questionImages = upload_middleware_js_1.upload.fields([
     { name: "marking_scheme", maxCount: 1 },
 ]);
 questionRouter.get("/", auth_middleware_js_1.protect, admin_middleware_js_1.requireAdmin, createQuestion_controllers_js_1.getAdminQuestionsHandler);
+questionRouter.patch("/review-all", auth_middleware_js_1.protect, admin_middleware_js_1.requireAdmin, createQuestion_controllers_js_1.reviewAllQuestionsHandler);
 questionRouter.get("/:id", auth_middleware_js_1.protect, admin_middleware_js_1.requireAdmin, createQuestion_controllers_js_1.getAdminQuestionByIdHandler);
 questionRouter.post("/", auth_middleware_js_1.protect, admin_middleware_js_1.requireAdmin, questionImages, createQuestion_controllers_js_1.createQuestionHandler);
 questionRouter.put("/:id", auth_middleware_js_1.protect, admin_middleware_js_1.requireAdmin, questionImages, createQuestion_controllers_js_1.updateQuestionHandler);

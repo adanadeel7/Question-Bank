@@ -11,6 +11,7 @@ exports.getAdminQuestionByIdHandler = getAdminQuestionByIdHandler;
 exports.getPublicCatalogHandler = getPublicCatalogHandler;
 exports.getMarkingSchemeHandler = getMarkingSchemeHandler;
 exports.reviewQuestionHandler = reviewQuestionHandler;
+exports.reviewAllQuestionsHandler = reviewAllQuestionsHandler;
 exports.updateQuestionHandler = updateQuestionHandler;
 exports.deleteQuestionHandler = deleteQuestionHandler;
 const Questions_models_js_1 = require("../models/Questions.models.js");
@@ -573,6 +574,55 @@ async function reviewQuestionHandler(req, res) {
     }
     catch (error) {
         console.error("Review question error:", error);
+        return res.status(500).json({
+            message: "Internal Error",
+        });
+    }
+}
+const reviewAllSchema = zod_1.z.object({
+    code: zod_1.z.coerce.number().int().min(1000).max(9999).optional(),
+    paper: zod_1.z.coerce.number().int().min(1).max(9).optional(),
+});
+async function reviewAllQuestionsHandler(req, res) {
+    const parsed = reviewAllSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+        return res.status(400).json({
+            message: "Invalid filter",
+            errors: parsed.error.flatten(),
+        });
+    }
+    try {
+        const { code, paper } = parsed.data;
+        const filter = { state: { $ne: "reviewed" } };
+        if (code !== undefined)
+            filter.code = code;
+        if (paper !== undefined) {
+            if (paper === 1) {
+                filter.$or = [{ paper: 1 }, { paper: { $exists: false } }];
+            }
+            else {
+                filter.paper = paper;
+            }
+        }
+        const result = await Questions_models_js_1.Question.updateMany(filter, { $set: { state: "reviewed" } });
+        if (result.modifiedCount > 0) {
+            (0, catalogCache_js_1.invalidateCatalogCache)();
+        }
+        console.info("[ADMIN_AUDIT]", JSON.stringify({
+            action: "review_all_questions",
+            actorId: req.user?.id,
+            code: code ?? "all",
+            paper: paper ?? "all",
+            approvedCount: result.modifiedCount,
+            at: new Date().toISOString(),
+        }));
+        return res.status(200).json({
+            message: `Approved ${result.modifiedCount} question${result.modifiedCount === 1 ? "" : "s"}`,
+            approvedCount: result.modifiedCount,
+        });
+    }
+    catch (error) {
+        console.error("Review all questions error:", error);
         return res.status(500).json({
             message: "Internal Error",
         });

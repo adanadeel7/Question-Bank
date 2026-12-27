@@ -411,6 +411,13 @@ export function reviewQuestionRequest(id: string) {
   });
 }
 
+export function reviewAllQuestionsRequest(body?: { code?: number; paper?: number }) {
+  return request<{ message: string; approvedCount: number }>("/admin/questions/review-all", {
+    method: "PATCH",
+    body: JSON.stringify(body ?? {}),
+  });
+}
+
 export interface ApiTopicStats {
   attempted: number;
   marksScored: number;

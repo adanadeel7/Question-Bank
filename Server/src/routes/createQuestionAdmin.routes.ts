@@ -4,6 +4,7 @@ import {
   getAdminQuestionsHandler,
   getAdminQuestionByIdHandler,
   reviewQuestionHandler,
+  reviewAllQuestionsHandler,
   updateQuestionHandler,
   deleteQuestionHandler,
 } from "../controller/createQuestion.controllers.js";
@@ -19,6 +20,7 @@ const questionImages = upload.fields([
 ]);
 
 questionRouter.get("/", protect, requireAdmin, getAdminQuestionsHandler);
+questionRouter.patch("/review-all", protect, requireAdmin, reviewAllQuestionsHandler);
 questionRouter.get("/:id", protect, requireAdmin, getAdminQuestionByIdHandler);
 questionRouter.post("/", protect, requireAdmin, questionImages, createQuestionHandler);
 questionRouter.put("/:id", protect, requireAdmin, questionImages, updateQuestionHandler);

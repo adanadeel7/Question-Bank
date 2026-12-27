@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   deleteQuestionRequest,
   getAdminQuestionsRequest,
+  reviewAllQuestionsRequest,
   reviewQuestionRequest,
   type ApiQuestion,
 } from "../../lib/api";
@@ -73,6 +74,35 @@ export function AdminIngestionQueue() {
     setI((prev) => (prev + d + queue.length) % queue.length);
     setNote("");
     setNoteColor("var(--color-admin-graphite)");
+  }
+
+  async function handleApproveAll() {
+    if (queue.length === 0 || busy) return;
+    const scopeLabel =
+      subjectFilter === "all"
+        ? `all ${queue.length} unreviewed questions across all subjects`
+        : `all ${queue.length} unreviewed questions for subject ${subjectFilter}`;
+    if (!window.confirm(`Approve ${scopeLabel}? They will go live to students immediately.`)) {
+      return;
+    }
+
+    setBusy(true);
+    setNote("");
+    try {
+      const res = await reviewAllQuestionsRequest(
+        subjectFilter === "all" ? undefined : { code: Number(subjectFilter) },
+      );
+      setApproved((v) => v + res.approvedCount);
+      setQueue([]);
+      setI(0);
+      setNote(`Approved ${res.approvedCount} questions — now live to students.`);
+      setNoteColor("var(--color-admin-ink)");
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : "Could not approve all questions");
+      setNoteColor("var(--color-ember)");
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function act(kind: "approve" | "edit" | "delete" | "skip") {
@@ -311,6 +341,14 @@ export function AdminIngestionQueue() {
               className="cursor-pointer border-none bg-cobalt px-[22px] py-3 font-body text-[15px] font-semibold text-cobalt-ink transition-colors hover:bg-cobalt-press active:translate-y-px disabled:opacity-50"
             >
               Approve <kbd className="ml-1.5 bg-white/20 px-1.5 py-0.5 font-display text-[11px] font-semibold">A</kbd>
+            </button>
+            <button
+              type="button"
+              disabled={busy || queue.length === 0}
+              onClick={() => void handleApproveAll()}
+              className="cursor-pointer border border-cobalt bg-transparent px-4 py-[11px] font-body text-sm font-semibold text-cobalt transition-colors hover:bg-tint disabled:opacity-50"
+            >
+              Approve all ({queue.length})
             </button>
             <button
               type="button"
